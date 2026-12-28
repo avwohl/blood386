@@ -9,6 +9,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Check out Blood's language examples and ABI package
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: anomalyco/blood
+          ref: 427981f4d5a53da52eaa1f70b75170bd23c2de46
+          path: build/reference
+          sparse-checkout: |
+            skills/blood/examples
+            pkg/abi
+          persist-credentials: false
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
@@ -36,5 +46,5 @@ jobs:
       - name: Compile, emulate and boot
         run: |
           python -m pip install '.[test]'
-          python -m pytest -q
+          BLOOD_SOURCE="$PWD/build/reference" python -m pytest -q
           blood386 build examples/hello -o hello.exe

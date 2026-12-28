@@ -1,7 +1,6 @@
 """Compile real packages once. Exercise both DOS entry conventions."""
 
 import os
-import shutil
 import struct
 import subprocess
 import zipfile
@@ -175,31 +174,11 @@ def dos_batch(folder, finish):
     }
 
 
-def test_dosbox(programs):
+def test_dosbox(programs, dosbox):
     """Boot the actual MZ/LE files with DOS/32A and DOS redirection."""
-    dosbox = os.environ.get("DOSBOX") or shutil.which("dosbox")
-    if not dosbox:
-        pytest.skip("set DOSBOX to run the DOS/32A boot test")
     folder, _ = programs
     expected = dos_batch(folder, "exit")
-    config = folder / "DOSBOX.CONF"
-    config.write_text(
-        "[sdl]\nfullscreen=false\n[cpu]\ncore=normal\ncputype=386\ncycles=50000\n"
-        f'[autoexec]\nmount c "{folder}"\nc:\nrun.bat\nexit\n',
-        encoding="utf-8",
-    )
-    cmd = [dosbox, "-conf", str(config)]
-    if os.name == "nt":  # DOSBox Staging's SDL2 dummy video driver
-        cmd += ["-noprimaryconf", "-nolocalconf", "-set", "output=texture"]
-    subprocess.run(
-        cmd,
-        cwd=folder,
-        timeout=45,
-        check=True,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"),
-    )
-    files = {p.name.upper(): p for p in folder.iterdir()}
+    files = dosbox(folder)
     for name, data in expected.items():
         assert files[name].read_bytes() == data
     assert "PASS.TXT" in files, "DOS program returned an unexpected errorlevel"
