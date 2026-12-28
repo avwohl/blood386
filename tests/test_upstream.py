@@ -38,8 +38,8 @@ def prepare(reference, folder, example):
     namespace = re.search(r"^namespace (.+)$", data, re.MULTILINE)[1]
     deps = ""
     if example == "idioms":
-        shutil.copytree(reference / "pkg/abi", folder / "abi")
-        (folder / "workspace.blood").write_text('Workspace { members: [".", "abi"] }\n')
+        shutil.copytree(reference / "pkg/abi", folder / "pkg/abi")
+        (folder / "workspace.blood").write_text('Workspace { members: [".", "pkg/abi"] }\n')
         deps = 'deps: [Dep { name: "abi" }]'
     (folder / "package.blood").write_text(
         f'Package {{\n name: "probe"\n version: "0.1.0"\n entry: "{namespace}.main"\n {deps}\n}}\n'

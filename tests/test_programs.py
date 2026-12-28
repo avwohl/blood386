@@ -14,7 +14,9 @@ from blood386.cli import assemble, frontend, main
 from blood386.link import flat_image, link, write_exe
 
 ROOT = Path(__file__).resolve().parents[1]
-PROGRAMS = ["hello", "args", "wc", "tasks", "files", "divide", "clock", "trap"]
+EXAMPLES = ["hello", "args", "wc", "tasks", "files", "divide", "clock"]
+PROGRAMS = [*EXAMPLES, "trap", "streams"]
+BINARY = bytes(range(256)) * 513
 
 
 @pytest.fixture(scope="session")
@@ -24,7 +26,7 @@ def programs(tmp_path_factory):
     flat = assemble(folder, True)
     images = {}
     for name in PROGRAMS:
-        package = ROOT / ("tests" if name == "trap" else "examples") / name
+        package = ROOT / ("examples" if name in EXAMPLES else "tests") / name
         app = frontend(package, None, tmp_path_factory.mktemp(name))
         exe = link([runtime, app], 2 << 20)
         write_exe(exe, folder / f"{name}.exe", 256 << 10)
@@ -110,6 +112,14 @@ def test_inline_task_io(programs):
     assert emulate(programs, "tasks").stdout == "task 3\ntask 4\nwidth=1 sum=25\n"
 
 
+@pytest.mark.parametrize("size", [0, 1, 4095, 4096, 32767, 32768, 65535, 65536, len(BINARY)])
+def test_binary_task_io(programs, size):
+    data = BINARY[:size]
+    result = emulate(programs, "streams", data=data)
+    assert result.stdout.encode("latin1") == data
+    assert result.vfiles[b"C:\\COPY.BIN"] == data
+
+
 def test_clock(programs):
     assert emulate(programs, "clock").stdout == "DOS clock ticked\n"
 
@@ -139,10 +149,23 @@ def test_division_and_errors(programs):
     assert not emulate(programs, "trap", "ok").stderr
 
 
-def dos_batch(folder, finish):
+def dos_batch(folder, finish, suite):
     # A bare FreeDOS boot has no mouse driver. Keep DOS/32A warning 9004
     # out of redirected stdout without masking other extender warnings.
     batch = ["@echo off", "set DOS32A=/NOWARN:9004"]
+    if suite == "streams":
+        (folder / "IN.TXT").write_bytes(BINARY)
+        batch.extend(
+            [
+                "streams.exe < IN.TXT > OUT.BIN",
+                "if errorlevel 1 goto failed",
+                "echo success > PASS.TXT",
+                ":failed",
+                finish,
+            ]
+        )
+        (folder / "RUN.BAT").write_bytes(("\r\n".join(batch) + "\r\n").encode("ascii"))
+        return {"COPY.BIN": BINARY, "OUT.BIN": BINARY}
     cases = {
         "hello": ("", b"Hello from Blood on a 386!\r\n"),
         "args": (' hi "two words" 386', b"[hi]\r\n[two words]\r\n[386]\r\n"),
@@ -174,17 +197,20 @@ def dos_batch(folder, finish):
     }
 
 
-def test_dosbox(programs, dosbox):
+@pytest.mark.parametrize("suite", ["examples", "streams"])
+def test_dosbox(programs, dosbox, suite, tmp_path):
     """Boot the actual MZ/LE files with DOS/32A and DOS redirection."""
-    folder, _ = programs
-    expected = dos_batch(folder, "exit")
-    files = dosbox(folder)
+    for name in PROGRAMS:
+        (tmp_path / f"{name}.exe").write_bytes((programs[0] / f"{name}.exe").read_bytes())
+    expected = dos_batch(tmp_path, "exit", suite)
+    files = dosbox(tmp_path)
     for name, data in expected.items():
         assert files[name].read_bytes() == data
     assert "PASS.TXT" in files, "DOS program returned an unexpected errorlevel"
 
 
-def test_freedos(programs, tmp_path):
+@pytest.mark.parametrize("suite", ["examples", "streams"])
+def test_freedos(programs, tmp_path, suite):
     """Boot FreeDOS from a disposable FAT12 floppy, then inspect the disk."""
     archive = os.environ.get("FREEDOS_ZIP")
     if not archive:
@@ -204,14 +230,15 @@ def test_freedos(programs, tmp_path):
         ["mcopy", "-i", source, "::KERNEL.SYS", "::FREEDOS/BIN/COMMAND.COM", tmp_path],
         check=True,
     )
-    expected = dos_batch(tmp_path, "DONE.COM")
+    expected = dos_batch(tmp_path, "DONE.COM", suite)
     (tmp_path / "FDCONFIG.SYS").write_bytes(
         b"FILES=40\r\nSHELL=A:\\COMMAND.COM A:\\ /E:2048 /P=A:\\RUN.BAT\r\n"
     )
     # Signal completion through QEMU's isa-debug-exit port.
     (tmp_path / "DONE.COM").write_bytes(b"\xba\xf4\x00\xb0\x2a\xee\xf4")
     files = ["KERNEL.SYS", "COMMAND.COM", "FDCONFIG.SYS", "RUN.BAT", "DONE.COM", "IN.TXT"]
-    executables = [programs[0] / f"{name}.exe" for name in PROGRAMS]
+    names = ["streams"] if suite == "streams" else [*EXAMPLES, "trap"]
+    executables = [programs[0] / f"{name}.exe" for name in names]
     subprocess.run(["mcopy", "-i", disk, *files, *executables, "::"], cwd=tmp_path, check=True)
     result = subprocess.run(
         [

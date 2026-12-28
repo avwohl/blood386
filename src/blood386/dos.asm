@@ -277,11 +277,25 @@ open:
     cmp ax, 2
     jne dos_error
 .new:
-    mov ah, 5bh
-    jmp .create
+%ifdef FLAT
+    ; uc386 lacks 5Bh. Its virtual files belong to this single-threaded
+    ; process, so nothing can race the attribute probe and create.
+    mov ax, 4300h
+    int 21h
+    jnc .exists
+    cmp ax, 2
+    jne dos_error
+    jmp .truncate
+.exists:
+    mov eax, 17                    ; EEXIST
+    jmp set_errno
+%else
+    call create_new
+    jc dos_error
+    jmp .ok
+%endif
 .truncate:
     mov ah, 3ch
-.create:
     xor ecx, ecx
     jmp .call
 .existing:
@@ -302,6 +316,64 @@ open:
 .missing:
     mov eax, 2
     jmp set_errno
+%endif
+
+%ifndef FLAT
+; DOS/32A's protected-mode 5Bh handler discards AX on success. Issue
+; the same exclusive create through DPMI so DOS returns the file handle.
+create_new:
+    push ebx
+    push esi
+    push edi
+    mov esi, edx
+    mov edi, edx
+    mov ecx, 256
+    xor eax, eax
+    repne scasb
+    jne .fail
+    sub edi, esi
+    mov ecx, edi
+    mov ebx, 16                    ; 256 bytes of conventional memory
+    mov ax, 0100h
+    int 31h
+    jc .fail
+    push edx                       ; allocation selector
+    push es
+    mov es, dx
+    xor edi, edi
+    rep movsb
+    pop es
+    sub esp, 52                    ; 50-byte real-mode call frame
+    mov edi, esp
+    mov edx, eax
+    xor eax, eax
+    mov ecx, 13
+    rep stosd
+    mov edi, esp
+    mov word [edi+24h], dx         ; real-mode DS:DX = path segment:0
+    mov word [edi+1ch], 5b00h
+    mov ebx, 21h
+    mov ax, 0300h
+    int 31h
+    setc bl
+    mov edx, [esp+52]
+    mov ax, 0101h
+    int 31h
+    movzx eax, word [esp+1ch]
+    mov dx, [esp+20h]
+    add esp, 56
+    test bl, bl
+    jnz .fail
+    bt dx, 0                       ; propagate real-mode DOS carry
+    jmp .return
+.fail:
+    mov eax, 1
+    stc
+.return:
+    pop edi
+    pop esi
+    pop ebx
+    ret
 %endif
 
 close:
