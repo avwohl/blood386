@@ -24,22 +24,36 @@ def retarget(ir: str) -> str:
 
     # PoolTasks runs inline. Each TLS slot has exactly one instance, and
     # taking its address needs no segment register or TLS support library.
-    ir = re.sub(r"(?m)^(@[^ \n]+ = [^;\n]*?)thread_local ", r"\1", ir)
+    ir = re.sub(r"(?m)^(@[\w.$]+ = (?:\w+ )*?)thread_local (?=global )", r"\1", ir)
     ir = re.sub(
-        r"(?:tail )?call ptr @llvm\.threadlocal\.address\.p0\(ptr (@[\w.$]+)\)",
-        r"getelementptr i8, ptr \1, i32 0",
+        r"(?m)^([ \t]*%[\w.$]+ = )(?:tail )?call ptr @llvm\.threadlocal\.address\.p0\(ptr (@[\w.$]+)\)",
+        r"\1getelementptr i8, ptr \2, i32 0",
         ir,
     )
     ir = re.sub(r"(?m)^declare ptr @llvm\.threadlocal\.address.*$", "", ir)
-    if "@llvm.threadlocal." in ir:
-        raise ValueError("unrecognized thread-local operation")
-
     # The extender reserves the heap once. Keep Blood's allocator and
     # free lists, replacing its WebAssembly virtual-memory boundary only.
-    ir = ir.replace("@llvm.wasm.memory.size.i32", "@dos_heap_pages")
-    ir = ir.replace("@llvm.wasm.memory.grow.i32", "@dos_no_grow")
-    ir = re.sub(r"(@dos_(?:heap_pages|no_grow)\(i32) immarg", r"\1", ir)
-    ir = ir.replace("@llvm.trap()", "@dos_trap()")
+    replacements = {
+        "llvm.wasm.memory.size.i32": "dos_heap_pages",
+        "llvm.wasm.memory.grow.i32": "dos_no_grow",
+        "llvm.trap": "dos_trap",
+    }
+
+    def intrinsic(match: re.Match) -> str:
+        prefix, name = match.groups()
+        if name not in replacements:
+            raise ValueError(f"unsupported target intrinsic {name}")
+        return prefix + replacements[name] + "("
+
+    # Match declarations and instructions only. A user's string literal
+    # can contain the name of an intrinsic, including its @ prefix.
+    ir = re.sub(
+        r"(?m)^([ \t]*(?:%[\w.$]+ = )?(?:declare|(?:tail )?call) [^@\n]*@)"
+        r"(llvm\.(?:wasm\.[\w.]+|threadlocal\.[\w.]+|trap))\(",
+        intrinsic,
+        ir,
+    )
+    ir = re.sub(r"(?m)^(declare i32 @dos_(?:heap_pages|no_grow)\(i32) immarg", r"\1", ir)
     # The upstream definitions call llvm.mem* intrinsics, which lower to
     # libcalls on i386. Supply real implementations to avoid self-recursion.
     ir = re.sub(
@@ -54,8 +68,6 @@ def retarget(ir: str) -> str:
         ir,
         flags=re.MULTILINE | re.DOTALL,
     )
-    if "@llvm.wasm." in ir:
-        raise ValueError("unsupported WebAssembly intrinsic in Blood output")
     return ir
 
 
@@ -74,6 +86,8 @@ def compile_ir(folder: Path, *, listing: Path | None = None) -> bytes:
         codemodel="small",
         opt=2,
     )
+    if str(machine.target_data) != LAYOUT:
+        raise ValueError("LLVM's i386 ABI changed. Review Blood's field alignment.")
     with (
         llvm.create_context() as ctx,
         llvm.parse_assembly(

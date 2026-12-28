@@ -25,3 +25,6 @@ blood386 = ["*.asm"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

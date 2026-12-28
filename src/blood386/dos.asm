@@ -247,8 +247,6 @@ divide:
     pop ebp
     ret
 
-
-
 ; File descriptors are DOS handles. Flags match Blood 0.0.25's WASI
 ; constants. No child processes inherit handles in this runtime.
 global open, close, fstat
@@ -571,4 +569,139 @@ _alloca:
     xchg esp, ecx
     push dword [ecx+4]
     mov ecx, [ecx]
+    ret
+
+; Time services. DOS has no timezone database. Interpret its calendar as
+; UTC. Its time-of-day clock reports hundredths but typically advances at
+; about 18 Hz. The flat emulator instead supplies a synthetic BIOS tick.
+section .data
+month_start dw 0,31,59,90,120,151,181,212,243,273,304,334
+section .bss
+last_time resd 1
+days resd 1
+section .text
+global __wasi_clock_time_get, usleep
+__wasi_clock_time_get:
+    mov eax, [esp+4]
+    cmp eax, 1
+    je .mono
+    test eax, eax
+    jnz .invalid
+    push ebx
+    push esi
+    mov ah, 2ah
+    int 21h
+    movzx eax, cx
+    ; In 1970..2099 every fourth year is a leap year.
+    mov esi, eax
+    sub eax, 1970
+    imul eax, 365
+    lea ebx, [esi-1969]
+    shr ebx, 2
+    add eax, ebx
+    movzx ecx, dh
+    movzx ebx, word [month_start+ecx*2-2]
+    add eax, ebx
+    movzx edx, dl
+    lea ebx, [eax+edx-1]
+    test esi, 3
+    jnz .normal
+    cmp ecx, 2
+    jbe .normal
+    inc ebx
+.normal:
+    imul ebx, 86400
+    call dos_time
+    xor edx, edx
+    mov ecx, 100
+    div ecx
+    imul esi, edx, 10000000
+    add eax, ebx
+    mov ecx, 1000000000
+    mul ecx
+    add eax, esi
+    adc edx, 0
+    pop esi
+    pop ebx
+    jmp .store
+.mono:
+    call monotonic_ns
+.store:
+    mov ecx, [esp+16]
+    mov [ecx], eax
+    mov [ecx+4], edx
+    xor eax, eax
+    ret
+.invalid:
+    mov eax, 28
+    ret
+
+dos_time:
+    mov ah, 2ch
+    int 21h
+    movzx eax, ch
+    imul eax, 60
+    movzx ecx, cl
+    add eax, ecx
+    imul eax, 60
+    movzx ecx, dh
+    add eax, ecx
+    imul eax, 100
+    movzx edx, dl
+    add eax, edx
+    ret
+
+monotonic_ns:
+%ifdef FLAT
+    xor eax, eax
+    int 1ah
+    movzx eax, dx
+    shl ecx, 16
+    or eax, ecx
+    mov ecx, 54925400
+    mul ecx
+%else
+    call dos_time
+    cmp eax, [last_time]
+    jae .same_day
+    inc dword [days]
+.same_day:
+    mov [last_time], eax
+    mov ecx, 10000000
+    mul ecx
+    ; Add days * 86400000000000 nanoseconds.
+    push ebx
+    mov ebx, eax
+    mov ecx, edx
+    mov eax, (86400000000000 & 0ffffffffh)
+    mul dword [days]
+    add eax, ebx
+    adc edx, ecx
+    imul ecx, [days], (86400000000000 >> 32)
+    add edx, ecx
+    pop ebx
+%endif
+    ret
+
+; Blood bounds a single usleep to 500000 microseconds. Poll with one
+; extra tick of margin so a call across a tick boundary still waits.
+usleep:
+    push ebx
+    push esi
+    mov eax, [esp+12]
+    test eax, eax
+    jle .done
+    imul ebx, eax, 1000
+    add ebx, 55000000
+    call monotonic_ns
+    mov esi, eax
+.wait:
+    call monotonic_ns
+    sub eax, esi
+    cmp eax, ebx
+    jb .wait
+.done:
+    xor eax, eax
+    pop esi
+    pop ebx
     ret

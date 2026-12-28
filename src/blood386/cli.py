@@ -21,7 +21,7 @@ def require_tool(name: str) -> str:
     return str(Path(path).resolve())
 
 
-def frontend(package: Path, entry: str | None, work: Path) -> bytes:
+def frontend(package: Path, entry: str | None, work: Path, listing: Path | None = None) -> bytes:
     if not (package / "package.blood").is_file():
         raise ValueError(f"expected a package.blood in {package}")
     blood = require_tool("blood")
@@ -39,7 +39,7 @@ def frontend(package: Path, entry: str | None, work: Path) -> bytes:
         check=True,
         stdout=sys.stderr,
     )
-    return compile_ir(ir)
+    return compile_ir(ir, listing=listing)
 
 
 def assemble(work: Path, flat: bool) -> bytes:
@@ -82,6 +82,7 @@ def command_line(argv: list[str]) -> argparse.Namespace:
         "--stack-kib", type=positive_kib, default=256, help="DOS stack in KiB (default 256)"
     )
     build.add_argument("--flat", type=Path, help="also save a uc386.dos_emu flat image")
+    build.add_argument("--asm", type=Path, help="write the LLVM i386 assembly listing (AT&T)")
     run.add_argument("--stdin", type=Path, help="read program input from this file")
     params = []
     if "--" in argv and argv[0] == "run":
@@ -114,15 +115,22 @@ def run_flat(raw: bytes, opts: argparse.Namespace) -> int:
 
 
 def execute(opts: argparse.Namespace, work: Path) -> int:
-    app = frontend(opts.package.resolve(), opts.entry, work)
+    listing = None
+    if opts.action == "build":
+        output = opts.output or Path(opts.package.resolve().name + ".exe")
+        paths = [p.resolve() for p in (output, opts.flat, opts.asm) if p]
+        if len(set(paths)) != len(paths):
+            raise ValueError("use a separate path for each output")
+        if any(p.suffix.lower() == ".blood" for p in paths):
+            raise ValueError("refusing to overwrite Blood source")
+        if opts.asm:
+            listing = work / "program.s"
+    app = frontend(opts.package.resolve(), opts.entry, work, listing)
     heap = opts.heap_kib * 1024
     if opts.action == "run" or opts.flat:
         raw = flat_image(link([assemble(work, True), app], heap))
         if opts.action == "run":
             return run_flat(raw, opts)
-    output = opts.output or Path(opts.package.resolve().name + ".exe")
-    if opts.flat and opts.flat.resolve() == output.resolve():
-        raise ValueError("the flat image must use a separate output file")
     image = link([assemble(work, False), app], heap)
     path = work / "program.exe"
     write_exe(image, path, opts.stack_kib * 1024)
@@ -131,6 +139,9 @@ def execute(opts: argparse.Namespace, work: Path) -> int:
     if opts.flat:
         opts.flat.parent.mkdir(parents=True, exist_ok=True)
         opts.flat.write_bytes(raw)
+    if listing:
+        opts.asm.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(listing, opts.asm)
     print(f"{output} ({path.stat().st_size:,} bytes, {len(image.text):,} bytes of code)")
     return 0
 

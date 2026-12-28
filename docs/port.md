@@ -35,6 +35,7 @@ the linker and uses NASM only for handwritten routines.
 | Area | Behavior |
 | --- | --- |
 | Scheduling | One execution thread. The upstream WASI pool runs tasks inline at width one. DOS interrupts are synchronous. No worker threads, interrupt callbacks or background I/O. |
+| Clocks | `std.sys.Clock` interprets DOS date and time as UTC. Sleep polls the clock on the main thread. Resolution is usually about 55 ms. A backwards clock adjustment looks like midnight. The flat emulator uses synthetic BIOS ticks. |
 | Input and output | DOS handles 0, 1 and 2. Reads and writes use INT 21h functions 3Fh and 40h in chunks of at most 32,767 bytes. Programs choose line endings. DOS displays text in its active code page. |
 | Arguments | The DOS PSP holds up to 127 bytes. Spaces and tabs split arguments outside double quotes. No shell escape expansion. |
 | Files | Use DOS paths and 8.3 names. The file example uses `Fs.open(.Truncate)`, `write_all`, close and `read_text`. The stat adapter supplies type, size and link count. Atomic replacement, permissions, directory traversal and durable sync are outside this implementation. |
@@ -52,10 +53,13 @@ or standard library conformance. Physical 386 hardware remains untested.
 
 ```sh
 python -m pip install -e ".[test]"
-blood386 build examples/tasks -o build/TASKS.EXE --flat build/tasks.bin
+blood386 build examples/tasks -o build/TASKS.EXE --flat build/tasks.bin --asm build/tasks.s
 blood386 build examples/wc --heap-kib 4096 --stack-kib 512 -o build/WC.EXE
 python -m pytest -q
 ```
+
+`--asm` saves LLVM's AT&T assembly listing for the Blood code. The host
+services are in the separate NASM source.
 
 `blood386 run` and `--flat` use the uc386 emulator's memory map, argument
 registers and virtual filesystem. Files disappear when the emulator exits.

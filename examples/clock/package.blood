@@ -1,0 +1,5 @@
+Package {
+    name: "clock"
+    version: "0.1.0"
+    entry: "clock.main"
+}

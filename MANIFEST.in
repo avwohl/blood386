@@ -1,0 +1,3 @@
+recursive-include docs *.md *.svg *.txt
+recursive-include examples *.blood
+recursive-include tests *.blood

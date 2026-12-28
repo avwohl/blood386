@@ -1,0 +1,11 @@
+namespace clock
+
+pub fn main() needs { std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+    let wall = std.time.wall_ns()
+    let before = std.sys.Clock.now()
+    std.sys.Clock.sleep(std.time.millis(20))
+    let after = std.sys.Clock.now()
+    assert after > before
+    assert wall >= 315532800000000000i64
+    std.sys.Stdio.write_out("DOS clock ticked\r\n")?
+}

@@ -14,7 +14,7 @@ from blood386.cli import assemble, frontend
 from blood386.link import flat_image, link, write_exe
 
 ROOT = Path(__file__).resolve().parents[1]
-PROGRAMS = ["hello", "args", "wc", "tasks", "files", "divide", "trap"]
+PROGRAMS = ["hello", "args", "wc", "tasks", "files", "divide", "clock", "trap"]
 
 
 @pytest.fixture(scope="session")
@@ -80,6 +80,10 @@ def test_inline_task_io(programs):
     assert emulate(programs, "tasks").stdout == "task 3\ntask 4\nwidth=1 sum=25\n"
 
 
+def test_clock(programs):
+    assert emulate(programs, "clock").stdout == "DOS clock ticked\n"
+
+
 def test_file_roundtrip(programs):
     result = emulate(programs, "files")
     assert result.stdout == "Blood file I/O\n"
@@ -118,6 +122,7 @@ def test_dosbox(programs):
         "wc": (" < IN.TXT", b"12000 lines, 84000 bytes\r\n"),
         "tasks": ("", b"task 3\r\ntask 4\r\nwidth=1 sum=25\r\n"),
         "files": ("", b"Blood file I/O\r\n"),
+        "clock": ("", b"DOS clock ticked\r\n"),
         "divide": (" -90000000003 7", b"-12857142857 remainder -4\r\n"),
     }
     for name, (params, _) in cases.items():

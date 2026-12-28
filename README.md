@@ -40,6 +40,10 @@ blood386 build examples/hello -o HELLO.EXE
 blood386 run examples/hello
 ```
 
+On Windows, `.\blood386.cmd` runs directly from the checkout. It also
+recognizes a Python environment in `.venv`, Blood extracted under `.tools`
+and NASM under `.tools\nasm-2.16.03`. It leaves the system PATH unchanged.
+
 To boot the executable in DOSBox, put it in a dedicated directory, mount
 that directory as a drive and run `HELLO.EXE`. Allow at least 8 MiB of RAM for
 the examples. A separate DOS extender or WebAssembly engine is unnecessary.
@@ -57,6 +61,7 @@ To start a package, use `blood new demo`, edit `demo/main.blood`, then run
 | [wc](examples/wc/main.blood) | Redirected input, buffer growth and byte counts |
 | [divide](examples/divide/main.blood) | Signed 64-bit division, remainder, stderr and exit codes |
 | [files](examples/files/main.blood) | Create, write and read `DEMO.TXT` in the current DOS directory |
+| [clock](examples/clock/main.blood) | DOS date, time and a short blocking sleep |
 | [tasks](examples/tasks/main.blood) | Two task bodies sharing one DOS thread |
 
 ```sh
