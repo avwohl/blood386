@@ -48,6 +48,10 @@ To boot the executable in DOSBox, put it in a dedicated directory, mount
 that directory as a drive and run `HELLO.EXE`. Allow at least 8 MiB of RAM for
 the examples. A separate DOS extender or WebAssembly engine is unnecessary.
 
+On DOS without a mouse driver, DOS/32A can print a mouse warning to stdout
+before the program starts. Run `SET DOS32A=/NOWARN:9004` before redirecting
+output to a file. This suppresses only the missing mouse warning.
+
 To start a package, use `blood new demo`, edit `demo/main.blood`, then run
 `blood386 build demo -o DEMO.EXE`. Blood386 accepts a directory containing
 `package.blood`. Use `--entry demo.main` to select a different entry point.

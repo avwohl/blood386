@@ -141,7 +141,9 @@ def test_division_and_errors(programs):
 
 
 def dos_batch(folder, finish):
-    batch = ["@echo off"]
+    # A bare FreeDOS boot has no mouse driver. Keep DOS/32A warning 9004
+    # out of redirected stdout without masking other extender warnings.
+    batch = ["@echo off", "set DOS32A=/NOWARN:9004"]
     cases = {
         "hello": ("", b"Hello from Blood on a 386!\r\n"),
         "args": (' hi "two words" 386', b"[hi]\r\n[two words]\r\n[386]\r\n"),
@@ -256,6 +258,7 @@ def test_freedos(programs, tmp_path):
             "isa-debug-exit,iobase=0xf4,iosize=0x04",
         ],
         cwd=tmp_path,
+        check=False,
         timeout=90,
     )
     assert result.returncode == 2 * 42 + 1
