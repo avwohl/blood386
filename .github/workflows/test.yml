@@ -44,6 +44,8 @@ jobs:
           echo "BLOOD_STD_STORE=$PWD/toolchain/std-store" >> "$GITHUB_ENV"
           ./toolchain/blood --version
       - name: Compile, emulate and boot
+        env:
+          BLOOD386_RANDOM_PAIRS: "100000"
         run: |
           python -m pip install '.[test]'
           BLOOD_SOURCE="$PWD/build/reference" python -m pytest -q

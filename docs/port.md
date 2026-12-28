@@ -69,9 +69,11 @@ at 1 MiB and the top of the heap must fit below 8 MiB.
 
 The tests check instruction selection, ELF relocations, LE headers and
 runtime behavior. They run the flat images in uc386 and call assembly
-helpers under Unicorn with controlled DOS interrupt responses. For a longer
-arithmetic comparison set `BLOOD386_RANDOM_PAIRS=100000`. Each pair exercises
-signed and unsigned quotient and remainder against Python's integer arithmetic.
+helpers under Unicorn with controlled DOS interrupt responses. CI checks
+100,000 seeded random operand pairs in addition to boundary cases. Each pair
+exercises signed and unsigned quotient and remainder against Python's integer
+arithmetic. For a longer run set `BLOOD386_RANDOM_PAIRS=1000000` and run
+`python -m pytest -q tests/test_runtime.py`.
 
 The [CI workflow](../.github/workflows/test.yml) enables three additional
 checks. Run `python -m pytest -q -rs` to see which ran on your machine.

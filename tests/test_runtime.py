@@ -40,8 +40,7 @@ def runtime(tmp_path_factory):
     return link([assemble(folder, False), obj.read_bytes()], 65536)
 
 
-@pytest.fixture
-def machine(runtime):
+def new_machine(runtime):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(0, 2 << 20)
     cpu.mem_write(0, flat_image(runtime))
@@ -61,16 +60,27 @@ def machine(runtime):
     return cpu, call
 
 
-def test_division(machine):
-    cpu, call = machine
+@pytest.fixture
+def machine(runtime):
+    return new_machine(runtime)
+
+
+def division_pairs():
     rng = random.Random(386)
     edges = {0, 1, MASK}
     for n in [8, 16, 31, 32, 33, 62, 63]:
         edges.update([(1 << n) + i for i in (-1, 0, 1)])
-    pairs = [(a, b) for a in sorted(edges) for b in sorted(edges) if b]
+    yield from ((a, b) for a in sorted(edges) for b in sorted(edges) if b)
     for _ in range(int(os.environ.get("BLOOD386_RANDOM_PAIRS", "256"))):
-        pairs.append((rng.getrandbits(64), rng.getrandbits(rng.randint(1, 64)) or 1))
-    for a, b in pairs:
+        yield rng.getrandbits(64), rng.getrandbits(rng.randint(1, 64)) or 1
+
+
+def test_division(runtime):
+    for index, (a, b) in enumerate(division_pairs()):
+        # Unicorn 2.1.4 retains memory across emu_start calls on Windows.
+        # Bound each instance's lifetime without resetting the input stream.
+        if index % 50_000 == 0:
+            cpu, call = new_machine(runtime)
         args = struct.unpack("<4I", struct.pack("<QQ", a, b))
         for signed in (False, True):
             x, y = struct.unpack("<qq", struct.pack("<QQ", a, b)) if signed else (a, b)
