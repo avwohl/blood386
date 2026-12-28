@@ -80,6 +80,8 @@ def test_cli_outputs(tmp_path):
             [
                 "build",
                 str(ROOT / "examples/hello"),
+                "--entry",
+                "hello.main",
                 "-o",
                 str(exe),
                 "--stack-kib",
@@ -99,6 +101,29 @@ def test_cli_outputs(tmp_path):
     assert struct.unpack_from("<I", data, le + 0xAC)[0] == 128 << 10
     assert "main:" in listing.read_text(encoding="utf-8")
     assert dos_emu.run(flat).stdout == "Hello from Blood on a 386!\n"
+
+
+def test_failed_build_keeps_existing_output(tmp_path, capfd):
+    source = tmp_path / "broken package"
+    source.mkdir()
+    (source / "package.blood").write_bytes((ROOT / "examples/hello/package.blood").read_bytes())
+    (source / "main.blood").write_text("namespace hello\npub fn main() { missing_function() }\n")
+    output = tmp_path / "hello.exe"
+    output.write_bytes(b"previous build")
+    assert main(["build", str(source), "-o", str(output)]) == 1
+    assert output.read_bytes() == b"previous build"
+    assert "missing_function" in capfd.readouterr().err
+
+
+def test_cli_heap_exhaustion(tmp_path, capfd):
+    payload = tmp_path / "large input.bin"
+    payload.write_bytes(BINARY)
+    assert (
+        main(["run", str(ROOT / "examples/wc"), "--heap-kib", "64", "--stdin", str(payload)]) == 101
+    )
+    captured = capfd.readouterr()
+    assert "arena_out_of_memory" in captured.err
+    assert not captured.out
 
 
 def test_growth_and_short_reads(programs):

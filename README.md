@@ -94,6 +94,7 @@ ownership, generics and LLVM IR. Blood386 supplies i386 code generation,
 DOS services and executable linking. The compiler runs on the host.
 Only part of the standard library works on DOS. See the
 [port notes](docs/port.md) for supported operations, limits and test commands.
+The [test program backlog](TODO.md) tracks larger applications to try next.
 
 The project uses [upyle](https://github.com/avwohl/pyle) for MZ/LE output
 and [uc386](https://github.com/avwohl/uc386) for flat-image tests.

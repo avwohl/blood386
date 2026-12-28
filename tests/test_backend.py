@@ -59,3 +59,18 @@ def test_unimplemented_thread_import_fails_link(tmp_path):
 def test_output_collisions_are_rejected_before_compiling(tmp_path, args):
     with pytest.raises(ValueError, match="separate path|overwrite Blood"):
         execute(command_line(args), tmp_path)
+
+
+@pytest.mark.parametrize("size", ["-1", "0", "63", "65537", "abc"])
+def test_invalid_memory_sizes(size):
+    for flag in ("--heap-kib", "--stack-kib"):
+        with pytest.raises(SystemExit) as exc:
+            command_line(["build", flag, size])
+        assert exc.value.code == 2
+
+
+def test_run_passes_arguments_verbatim():
+    args = ["--stdin", "two words", "", "--", "-7"]
+    opts = command_line(["run", "example", "--", *args])
+    assert opts.params == args
+    assert opts.stdin is None

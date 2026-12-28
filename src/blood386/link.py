@@ -75,6 +75,9 @@ def link(objects: list[bytes], heap_bytes: int) -> upyle.LinkedImage:
             for r in rel.iter_relocations():
                 site = base + r["r_offset"]
                 symbol = table.get_symbol(r["r_info_sym"])
+                kind = r["r_info_type"]
+                if kind not in (RELOC["R_386_PC32"], RELOC["R_386_PLT32"], RELOC["R_386_32"]):
+                    raise ValueError(f"unsupported i386 relocation {kind} for {symbol.name}")
                 if symbol["st_shndx"] == "SHN_UNDEF":
                     if symbol.name not in symbols:
                         missing.add(symbol.name)
@@ -85,18 +88,17 @@ def link(objects: list[bytes], heap_bytes: int) -> upyle.LinkedImage:
                     offset += symbol["st_value"]
                 addend = r["r_addend"] if r.is_RELA() else unpack_from("<i", buf, site)[0]
                 offset += addend
-                kind = r["r_info_type"]
-                if kind in (RELOC["R_386_PC32"], RELOC["R_386_PLT32"]):
+                if kind != RELOC["R_386_32"]:
                     # ELF PC32 is relative to the patch itself. A call's
                     # -4 addend accounts for the rest of the instruction.
                     if target != group:
                         raise ValueError("relative reference across LE segments")
                     pack_into("<i", buf, site, offset - site)
-                elif kind == RELOC["R_386_32"]:
-                    pack_into("<I", buf, site, 0)
-                    fixups.append((group, site, "off32", target, offset))
                 else:
-                    raise ValueError(f"unsupported i386 relocation {kind} for {symbol.name}")
+                    # LE stores an unsigned offset. A negative ELF addend
+                    # wraps modulo 2**32 when the loader adds the base.
+                    pack_into("<I", buf, site, 0)
+                    fixups.append((group, site, "off32", target, offset & 0xFFFFFFFF))
     if missing:
         raise ValueError("unavailable on DOS: " + ", ".join(sorted(missing)))
     return upyle.LinkedImage(buffers[TEXT], buffers[DATA], bss, symbols, fixups)
@@ -119,5 +121,5 @@ def flat_image(image: upyle.LinkedImage) -> bytes:
     for group, site, kind, target, offset in image.fixups:
         if kind != "off32":
             raise ValueError(f"unsupported flat relocation {kind}")
-        pack_into("<I", raw, bases[group] + site, bases[target] + offset)
+        pack_into("<I", raw, bases[group] + site, (bases[target] + offset) & 0xFFFFFFFF)
     return bytes(raw)

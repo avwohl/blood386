@@ -67,12 +67,36 @@ The emulator normalizes CRLF to LF. Pass data through a pipe or `--stdin`.
 The flat image must fit below the PSP with room for its environment. BSS starts
 at 1 MiB and the top of the heap must fit below 8 MiB.
 
-The tests decode the examples' machine code, exercise the flat images under
-Unicorn and run the MZ/LE executables under DOSBox. Install DOSBox on PATH
-or set `DOSBOX` to its executable. The boot test skips when it is absent.
-Use DOSBox Staging on Windows. GitHub Actions installs DOSBox on Linux.
-For a manual check, mount only the build directory, run `TASKS.EXE` and
-compare with [the example output](../README.md#examples).
+The tests check instruction selection, ELF relocations, LE headers and
+runtime behavior. They run the flat images in uc386 and call assembly
+helpers under Unicorn with controlled DOS interrupt responses. For a longer
+arithmetic comparison set `BLOOD386_RANDOM_PAIRS=100000`. Each pair exercises
+signed and unsigned quotient and remainder against Python's integer arithmetic.
+
+The [CI workflow](../.github/workflows/test.yml) enables three additional
+checks. Run `python -m pytest -q -rs` to see which ran on your machine.
+
+* Install DOSBox on PATH or set `DOSBOX` to its executable. Use DOSBox
+  Staging on Windows. The tests select a 386 CPU and run bound EXEs.
+* Set `BLOOD_SOURCE` to a checkout of Blood v0.0.25 containing
+  `skills/blood/examples` and `pkg/abi`. The runner wraps the 52 test bodies
+  in 16 DOS programs with a completion marker. It runs all 16 in DOSBox
+  and 15 in uc386. The CLI example exceeds the flat memory map. This tests
+  the examples' assertions, including the kqueue example's protocol parsing.
+  It does not run a network server or the upstream compiler's full test suite.
+* On Linux, install `qemu-system-x86` and `mtools` and set `FREEDOS_ZIP` to
+  the [FreeDOS 1.4 Floppy Edition archive](https://download.freedos.org/1.4/FD14-FloppyEdition.zip).
+  The tests boot temporary FAT12 disks in QEMU with a 486 CPU and 16 MiB
+  of RAM. They check output files and exit codes after the guest shuts down.
+
+The binary stream test runs two tasks at width one. The first reads stdin
+and creates a file exclusively. The second checks that another exclusive
+create fails, reads the file and copies it to stdout. Both boot environments
+compare all 131,328 bytes with the input, including NUL and DOS EOF bytes.
+DOS/32A's INT 21h function 5Bh handler discards the new handle. Blood386
+uses DPMI to issue the same DOS call in real mode and retrieve the handle.
+The flat emulator has a private filesystem and uses an attribute check
+followed by create.
 
 ## Distribution
 
