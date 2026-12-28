@@ -1,0 +1,14 @@
+.tools/
+.venv/
+build/
+dist/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+*.exe
+*.bin
+*.o
+*.obj
+*.ll
+*.map

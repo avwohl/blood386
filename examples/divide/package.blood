@@ -1,0 +1,5 @@
+Package {
+    name: "divide"
+    version: "0.1.0"
+    entry: "divide.main"
+}

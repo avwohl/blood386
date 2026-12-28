@@ -1,0 +1,161 @@
+"""Compile real packages once. Exercise both DOS entry conventions."""
+
+import os
+import shutil
+import struct
+import subprocess
+from pathlib import Path
+
+import pytest
+from iced_x86 import CpuidFeature, Decoder, Mnemonic
+from uc386 import dos_emu
+
+from blood386.cli import assemble, frontend
+from blood386.link import flat_image, link, write_exe
+
+ROOT = Path(__file__).resolve().parents[1]
+PROGRAMS = ["hello", "args", "wc", "tasks", "files", "divide", "trap"]
+
+
+@pytest.fixture(scope="session")
+def programs(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("dos")
+    runtime = assemble(folder, False)
+    flat = assemble(folder, True)
+    images = {}
+    for name in PROGRAMS:
+        package = ROOT / ("tests" if name == "trap" else "examples") / name
+        app = frontend(package, None, tmp_path_factory.mktemp(name))
+        exe = link([runtime, app], 2 << 20)
+        write_exe(exe, folder / f"{name}.exe", 256 << 10)
+        images[name] = (exe, flat_image(link([flat, app], 2 << 20)))
+    return folder, images
+
+
+def emulate(programs, name, *args, data=b"", status=0):
+    _, images = programs
+    result = dos_emu.run(images[name][1], argv=[name, *args], stdin_bytes=data, fs_mode="strict83")
+    assert not result.error and not result.timed_out, result
+    assert result.exit_code == status, result
+    return result
+
+
+@pytest.mark.parametrize("name", PROGRAMS)
+def test_386_instructions_and_header(programs, name):
+    folder, images = programs
+    exe = (folder / f"{name}.exe").read_bytes()
+    assert exe[:2] == b"MZ"
+    (le,) = struct.unpack_from("<I", exe, 0x3C)
+    assert exe[le : le + 2] == b"LE"
+    assert struct.unpack_from("<I", exe, le + 0xAC)[0] == 256 << 10
+    allowed = {
+        CpuidFeature.INTEL8086,
+        CpuidFeature.INTEL186,
+        CpuidFeature.INTEL286,
+        CpuidFeature.INTEL386,
+    }
+    for insn in Decoder(32, images[name][0].text):
+        assert not insn.is_invalid
+        # LLVM emits REP BSF for nonzero inputs. Newer decoders call
+        # that byte sequence TZCNT. A 386 ignores REP and executes BSF.
+        if insn.mnemonic == Mnemonic.TZCNT:
+            continue
+        assert set(insn.cpuid_features()) <= allowed, (name, insn.ip, str(insn))
+
+
+def test_hello_and_arguments(programs):
+    assert emulate(programs, "hello").stdout == "Hello from Blood on a 386!\n"
+    assert emulate(programs, "args").stdout == ""
+    assert emulate(programs, "args", "abc", "two words", "").stdout == "[abc]\n[two words]\n[]\n"
+
+
+def test_growth_and_short_reads(programs):
+    for data in (b"", b"\x00\xff", b"abc\n", b"hello\r\n" * 12000):
+        lines = data.count(b"\n")
+        expected = f"{lines} lines, {len(data)} bytes\n"
+        assert emulate(programs, "wc", data=data).stdout == expected
+
+
+def test_inline_task_io(programs):
+    assert emulate(programs, "tasks").stdout == "task 3\ntask 4\nwidth=1 sum=25\n"
+
+
+def test_file_roundtrip(programs):
+    result = emulate(programs, "files")
+    assert result.stdout == "Blood file I/O\n"
+    assert result.vfiles[b"C:\\DEMO.TXT"] == b"Blood file I/O\r\n"
+
+
+def test_division_and_errors(programs):
+    for x, y in [
+        (-90_000_000_003, 7),
+        (23, -5),
+        (-23, -5),
+        (2**63 - 1, 2**32 + 3),
+        (-(2**62), 2**34 - 1),
+        (0, 5),
+    ]:
+        q = abs(x) // abs(y)
+        if (x < 0) != (y < 0):
+            q = -q
+        result = emulate(programs, "divide", str(x), str(y))
+        assert result.stdout == f"{q} remainder {x - q * y}\n"
+    assert emulate(programs, "divide", "2", "0", status=2).stderr == "invalid divisor\n"
+    assert "assertion_failed" in emulate(programs, "trap", status=101).stderr
+    assert not emulate(programs, "trap", "ok").stderr
+
+
+def test_dosbox(programs):
+    """Boot the actual MZ/LE files with DOS/32A and DOS redirection."""
+    dosbox = os.environ.get("DOSBOX") or shutil.which("dosbox")
+    if not dosbox:
+        pytest.skip("set DOSBOX to run the DOS/32A boot test")
+    folder, _ = programs
+    batch = ["@echo off"]
+    cases = {
+        "hello": ("", b"Hello from Blood on a 386!\r\n"),
+        "args": (' hi "two words" 386', b"[hi]\r\n[two words]\r\n[386]\r\n"),
+        "wc": (" < IN.TXT", b"12000 lines, 84000 bytes\r\n"),
+        "tasks": ("", b"task 3\r\ntask 4\r\nwidth=1 sum=25\r\n"),
+        "files": ("", b"Blood file I/O\r\n"),
+        "divide": (" -90000000003 7", b"-12857142857 remainder -4\r\n"),
+    }
+    for name, (params, _) in cases.items():
+        batch.extend([f"{name}.exe{params} > {name}.out", "if errorlevel 1 goto failed"])
+    batch.extend(
+        [
+            "divide.exe 42 0",
+            "if errorlevel 3 goto failed",
+            "if not errorlevel 2 goto failed",
+            "trap.exe",
+            "if errorlevel 102 goto failed",
+            "if not errorlevel 101 goto failed",
+            "echo success > PASS.TXT",
+            ":failed",
+            "exit",
+        ]
+    )
+    (folder / "RUN.BAT").write_bytes(("\r\n".join(batch) + "\r\n").encode("ascii"))
+    (folder / "IN.TXT").write_bytes(b"hello\r\n" * 12000)
+    config = folder / "DOSBOX.CONF"
+    config.write_text(
+        "[sdl]\nfullscreen=false\n[cpu]\ncore=normal\ncputype=386\ncycles=50000\n"
+        f'[autoexec]\nmount c "{folder}"\nc:\nrun.bat\nexit\n',
+        encoding="utf-8",
+    )
+    cmd = [dosbox, "-conf", str(config)]
+    if os.name == "nt":  # DOSBox Staging's SDL2 dummy video driver
+        cmd += ["-noprimaryconf", "-nolocalconf", "-set", "output=texture"]
+    subprocess.run(
+        cmd,
+        cwd=folder,
+        timeout=45,
+        check=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"),
+    )
+    files = {p.name.upper(): p for p in folder.iterdir()}
+    for name, (_, expected) in cases.items():
+        assert files[name.upper() + ".OUT"].read_bytes() == expected
+    assert files["DEMO.TXT"].read_bytes() == b"Blood file I/O\r\n"
+    assert "PASS.TXT" in files, "DOS program returned an unexpected errorlevel"

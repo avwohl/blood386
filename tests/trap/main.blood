@@ -1,0 +1,5 @@
+namespace trap
+
+pub fn main() needs { std.sys.Env } {
+    assert std.os.args().len() == 1
+}

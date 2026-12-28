@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" role="img" aria-labelledby="name" shape-rendering="crispEdges">
+  <title id="name">Blood386 chip</title>
+  <defs>
+    <path id="pins" fill="#8496ac" d="M31 4h8v18h-8zM46 4h8v18h-8zM61 4h8v18h-8zM76 4h8v18h-8zM91 4h8v18h-8zM106 4h8v18h-8z"/>
+  </defs>
+  <use href="#pins"/>
+  <use href="#pins" transform="rotate(90 72 72)"/>
+  <use href="#pins" transform="rotate(180 72 72)"/>
+  <use href="#pins" transform="rotate(270 72 72)"/>
+  <path fill="#0f1624" stroke="#56667f" stroke-width="4" d="M30 18h96v108H18V30z"/>
+  <path fill="#fe4256" d="M68 28h8v9h7v10h8v10h6v18h-7v8H54v-8h-7V57h6V47h8V37h7z"/>
+  <path fill="#b5163e" d="M91 57h6v18h-7v8H54v-6h29v-7h8z"/>
+  <path fill="#ffcfcd" d="M61 51h6v8h-6v10h-6V59h6z"/>
+  <path fill="none" stroke="#f1f5f9" stroke-width="5" d="M35 93h18v21H35m3-11h15 M64 93h16v21H64z M64 103h16 M109 93H92v21h17v-11H92"/>
+</svg>

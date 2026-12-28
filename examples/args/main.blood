@@ -1,0 +1,8 @@
+namespace args
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let words = std.os.args()
+    for word in words {
+        std.sys.Stdio.write_out("[$word]\r\n")?
+    }
+}

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blood386"
+version = "0.1.0a1"
+description = "Cross-compile Blood programs to 80386 protected-mode DOS executables"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["llvmlite>=0.50,<0.51", "pyelftools>=0.32", "upyle==0.2.0"]
+
+[project.optional-dependencies]
+run = ["uc386>=0.4.1", "unicorn>=2.1.4"]
+test = ["pytest>=8", "iced-x86>=1.21", "uc386>=0.4.1", "unicorn>=2.1.4"]
+
+[project.scripts]
+blood386 = "blood386.cli:main"
+
+[project.urls]
+Repository = "https://github.com/avwohl/blood386"
+
+[tool.setuptools.package-data]
+blood386 = ["*.asm"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

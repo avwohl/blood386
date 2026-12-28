@@ -1,0 +1,17 @@
+namespace divide
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() != 2 {
+        std.sys.Stdio.write_err_bytes("usage: divide NUMBER DIVISOR\r\n")?
+        return 2
+    }
+    let n = std.num.parse_i64(args[0]) ?? 0
+    let d = std.num.parse_i64(args[1]) ?? 0
+    if d == 0 {
+        std.sys.Stdio.write_err_bytes("invalid divisor\r\n")?
+        return 2
+    }
+    std.sys.Stdio.write_out("${n / d} remainder ${n % d}\r\n")?
+    0
+}

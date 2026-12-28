@@ -1,0 +1,11 @@
+namespace wc
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let buf = std.bytes.Bytes.new()
+    while std.sys.Stdio.read_in(mut buf)? > 0 {}
+    let lines: u64 = 0
+    for b in buf.view_of() {
+        if b == 10 { lines += 1 }
+    }
+    std.sys.Stdio.write_out("$lines lines, ${buf.len()} bytes\r\n")?
+}

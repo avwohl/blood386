@@ -1,0 +1,81 @@
+# Port notes
+
+## Build path
+
+1. The driver runs Blood 0.0.25 with `--target wasm32-wasi --emit ir` and SIMD
+   disabled. This selects 32-bit pointers, checked Blood code and the upstream
+   single-threaded runtime. The build stops before WebAssembly code generation.
+2. [The backend](../src/blood386/backend.py) reads the manifest in a fresh
+   temporary directory, adapts the LLVM modules and verifies the linked IR.
+   It maps thread-local addresses to process globals and lowers atomic operations
+   for one thread. LLVM removes unreachable code and selects i386 instructions.
+3. NASM assembles [the host services](../src/blood386/dos.asm) in 386 mode.
+   [The linker](../src/blood386/link.py) combines the static ELF objects, resolves
+   relative calls and converts absolute addresses to LE loader fixups.
+   [upyle](https://github.com/avwohl/pyle) writes the MZ header, bound DOS/32A
+   stub and LE payload.
+4. On DOS the extender enters protected mode. The startup code copies the PSP
+   command tail before setting ES to the flat data selector. It calls Blood's
+   generated `main` and returns the low byte of its exit code to DOS.
+
+The LLVM triple `i386-pc-windows-gnu-elf` selects an i386 ABI with eight-byte
+alignment for 64-bit numbers and ELF object output. The build uses no Windows
+SDK or Windows system calls. The usual i386 SysV layout can put a vector's
+length at offset 4 where Blood expects offset 8. LLVM resets the module layout
+during object emission, so the target machine must agree with the IR.
+Blood's argument reader also expects eight-byte slots for pointers.
+
+LLVM handles instruction selection and peephole optimization.
+[**upeep386**](https://github.com/avwohl/upeep386) expects the NASM text and
+stack patterns emitted by uc386. Blood386 sends native LLVM object code to
+the linker and uses NASM only for handwritten routines.
+
+## Runtime boundaries
+
+| Area | Behavior |
+| --- | --- |
+| Scheduling | One execution thread. The upstream WASI pool runs tasks inline at width one. DOS interrupts are synchronous. No worker threads, interrupt callbacks or background I/O. |
+| Input and output | DOS handles 0, 1 and 2. Reads and writes use INT 21h functions 3Fh and 40h in chunks of at most 32,767 bytes. Programs choose line endings. DOS displays text in its active code page. |
+| Arguments | The DOS PSP holds up to 127 bytes. Spaces and tabs split arguments outside double quotes. No shell escape expansion. |
+| Files | Use DOS paths and 8.3 names. The file example uses `Fs.open(.Truncate)`, `write_all`, close and `read_text`. The stat adapter supplies type, size and link count. Atomic replacement, permissions, directory traversal and durable sync are outside this implementation. |
+| Memory | Default reservation of 2 MiB for the heap and 256 KiB for the DOS stack. Blood's allocator can use complete 64 KiB pages up to the reserved end. The stack has no guard page. |
+| Arithmetic | LLVM uses the 386 integer instruction set. NASM provides signed and unsigned 64-bit division and remainder. Floating-point code may require a 387. The tested examples use integer operations. |
+| Failures | Blood reports failures and traps through small diagnostic formatters. An unhandled failure returns 1 and a runtime trap returns 101. |
+| Other services | Networking, native C dependencies and OS threads are unsupported. Unresolved imports stop the link. Some upstream WASI services are stubs. Target queries still report WASI. |
+
+Upstream changes its IR and runtime frequently. Updating the compiler requires
+reviewing the target layout, allocator, task scheduling and host imports.
+The examples are a compatibility sample. They do not establish full language
+or standard library conformance. Physical 386 hardware remains untested.
+
+## Build and test
+
+```sh
+python -m pip install -e ".[test]"
+blood386 build examples/tasks -o build/TASKS.EXE --flat build/tasks.bin
+blood386 build examples/wc --heap-kib 4096 --stack-kib 512 -o build/WC.EXE
+python -m pytest -q
+```
+
+`blood386 run` and `--flat` use the uc386 emulator's memory map, argument
+registers and virtual filesystem. Files disappear when the emulator exits.
+The emulator normalizes CRLF to LF. Pass data through a pipe or `--stdin`.
+The flat image must fit below the PSP with room for its environment. BSS starts
+at 1 MiB and the top of the heap must fit below 8 MiB.
+
+The tests decode the examples' machine code, exercise the flat images under
+Unicorn and run the MZ/LE executables under DOSBox. Install DOSBox on PATH
+or set `DOSBOX` to its executable. The boot test skips when it is absent.
+Use DOSBox Staging on Windows. GitHub Actions installs DOSBox on Linux.
+For a manual check, mount only the build directory, run `TASKS.EXE` and
+compare with [the example output](../README.md#examples).
+
+## Distribution
+
+The injected Blood runtime comes from the installed
+[Blood release](https://github.com/anomalyco/blood/releases/tag/v0.0.25).
+Keep its [MIT notice](licenses/Blood.txt) and applicable upstream
+[third-party notices](https://github.com/anomalyco/blood/blob/v0.0.25/THIRD-PARTY-NOTICES.md)
+with distributions. The bound extender comes from upyle.
+This product uses DOS/32 Advanced DOS Extender technology.
+Include the [DOS/32A notice and conditions](licenses/DOS32A.txt) with distributed executables.

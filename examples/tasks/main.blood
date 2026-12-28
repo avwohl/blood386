@@ -1,0 +1,14 @@
+namespace tasks
+
+priv fn report(n: u64) -> u64 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("task $n\r\n")?
+    n * n
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    provide { std.tasks.PoolTasks } {
+        let width = std.tasks.Tasks.width()
+        let (a, b) = all { report(3)?, report(4)? }
+        std.sys.Stdio.write_out("width=$width sum=${a + b}\r\n")?
+    }
+}

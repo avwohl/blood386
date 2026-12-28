@@ -1,0 +1,5 @@
+Package {
+    name: "args"
+    version: "0.1.0"
+    entry: "args.main"
+}
