@@ -132,7 +132,9 @@ def execute(opts: argparse.Namespace, work: Path) -> int:
         if opts.action == "run":
             return run_flat(raw, opts)
     image = link([assemble(work, False), app], heap)
-    path = work / "program.exe"
+    # upyle records the output stem in the LE resident name table.
+    path = work / "out" / output.name
+    path.parent.mkdir()
     write_exe(image, path, opts.stack_kib * 1024)
     output.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(path, output)

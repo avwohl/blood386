@@ -10,7 +10,7 @@ import pytest
 from iced_x86 import CpuidFeature, Decoder, Mnemonic
 from uc386 import dos_emu
 
-from blood386.cli import assemble, frontend
+from blood386.cli import assemble, frontend, main
 from blood386.link import flat_image, link, write_exe
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,6 +67,36 @@ def test_hello_and_arguments(programs):
     assert emulate(programs, "hello").stdout == "Hello from Blood on a 386!\n"
     assert emulate(programs, "args").stdout == ""
     assert emulate(programs, "args", "abc", "two words", "").stdout == "[abc]\n[two words]\n[]\n"
+
+
+def test_cli_outputs(tmp_path):
+    exe = tmp_path / "greet.exe"
+    listing = tmp_path / "greet.s"
+    flat = tmp_path / "greet.bin"
+    assert (
+        main(
+            [
+                "build",
+                str(ROOT / "examples/hello"),
+                "-o",
+                str(exe),
+                "--stack-kib",
+                "128",
+                "--asm",
+                str(listing),
+                "--flat",
+                str(flat),
+            ]
+        )
+        == 0
+    )
+    data = exe.read_bytes()
+    le = struct.unpack_from("<I", data, 0x3C)[0]
+    names = le + struct.unpack_from("<I", data, le + 88)[0]
+    assert data[names : names + 6] == b"\x05GREET"
+    assert struct.unpack_from("<I", data, le + 0xAC)[0] == 128 << 10
+    assert "main:" in listing.read_text(encoding="utf-8")
+    assert dos_emu.run(flat).stdout == "Hello from Blood on a 386!\n"
 
 
 def test_growth_and_short_reads(programs):
