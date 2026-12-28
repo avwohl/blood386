@@ -4,6 +4,7 @@ import os
 import shutil
 import struct
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -139,12 +140,7 @@ def test_division_and_errors(programs):
     assert not emulate(programs, "trap", "ok").stderr
 
 
-def test_dosbox(programs):
-    """Boot the actual MZ/LE files with DOS/32A and DOS redirection."""
-    dosbox = os.environ.get("DOSBOX") or shutil.which("dosbox")
-    if not dosbox:
-        pytest.skip("set DOSBOX to run the DOS/32A boot test")
-    folder, _ = programs
+def dos_batch(folder, finish):
     batch = ["@echo off"]
     cases = {
         "hello": ("", b"Hello from Blood on a 386!\r\n"),
@@ -167,11 +163,23 @@ def test_dosbox(programs):
             "if not errorlevel 101 goto failed",
             "echo success > PASS.TXT",
             ":failed",
-            "exit",
+            finish,
         ]
     )
     (folder / "RUN.BAT").write_bytes(("\r\n".join(batch) + "\r\n").encode("ascii"))
     (folder / "IN.TXT").write_bytes(b"hello\r\n" * 12000)
+    return {name.upper() + ".OUT": expected for name, (_, expected) in cases.items()} | {
+        "DEMO.TXT": b"Blood file I/O\r\n"
+    }
+
+
+def test_dosbox(programs):
+    """Boot the actual MZ/LE files with DOS/32A and DOS redirection."""
+    dosbox = os.environ.get("DOSBOX") or shutil.which("dosbox")
+    if not dosbox:
+        pytest.skip("set DOSBOX to run the DOS/32A boot test")
+    folder, _ = programs
+    expected = dos_batch(folder, "exit")
     config = folder / "DOSBOX.CONF"
     config.write_text(
         "[sdl]\nfullscreen=false\n[cpu]\ncore=normal\ncputype=386\ncycles=50000\n"
@@ -190,7 +198,68 @@ def test_dosbox(programs):
         env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"),
     )
     files = {p.name.upper(): p for p in folder.iterdir()}
-    for name, (_, expected) in cases.items():
-        assert files[name.upper() + ".OUT"].read_bytes() == expected
-    assert files["DEMO.TXT"].read_bytes() == b"Blood file I/O\r\n"
+    for name, data in expected.items():
+        assert files[name].read_bytes() == data
     assert "PASS.TXT" in files, "DOS program returned an unexpected errorlevel"
+
+
+def test_freedos(programs, tmp_path):
+    """Boot FreeDOS from a disposable FAT12 floppy, then inspect the disk."""
+    archive = os.environ.get("FREEDOS_ZIP")
+    if not archive:
+        pytest.skip("set FREEDOS_ZIP to the FreeDOS 1.4 Floppy Edition archive")
+    source = tmp_path / "original.img"
+    disk = tmp_path / "test.img"
+    with zipfile.ZipFile(archive) as z:
+        original = z.read("144m/x86BOOT.img")
+    source.write_bytes(original)
+    # Keep the FreeDOS boot sector and its exact 1.44 MB geometry.
+    blank = bytearray(len(original))
+    blank[:512] = original[:512]
+    for sector in (1, 10):
+        blank[sector * 512 : sector * 512 + 3] = b"\xf0\xff\xff"
+    disk.write_bytes(blank)
+    subprocess.run(
+        ["mcopy", "-i", source, "::KERNEL.SYS", "::FREEDOS/BIN/COMMAND.COM", tmp_path],
+        check=True,
+    )
+    expected = dos_batch(tmp_path, "DONE.COM")
+    (tmp_path / "FDCONFIG.SYS").write_bytes(
+        b"FILES=40\r\nSHELL=A:\\COMMAND.COM A:\\ /E:2048 /P=A:\\RUN.BAT\r\n"
+    )
+    # Signal completion through QEMU's isa-debug-exit port.
+    (tmp_path / "DONE.COM").write_bytes(b"\xba\xf4\x00\xb0\x2a\xee\xf4")
+    files = ["KERNEL.SYS", "COMMAND.COM", "FDCONFIG.SYS", "RUN.BAT", "DONE.COM", "IN.TXT"]
+    executables = [programs[0] / f"{name}.exe" for name in PROGRAMS]
+    subprocess.run(["mcopy", "-i", disk, *files, *executables, "::"], cwd=tmp_path, check=True)
+    result = subprocess.run(
+        [
+            "qemu-system-i386",
+            "-cpu",
+            "486",
+            "-m",
+            "16",
+            "-drive",
+            "file=test.img,format=raw,if=floppy",
+            "-boot",
+            "a",
+            "-nic",
+            "none",
+            "-display",
+            "none",
+            "-serial",
+            "none",
+            "-monitor",
+            "none",
+            "-no-reboot",
+            "-device",
+            "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        ],
+        cwd=tmp_path,
+        timeout=90,
+    )
+    assert result.returncode == 2 * 42 + 1
+    subprocess.run(["mdir", "-i", disk, "::"], check=True)
+    for name, data in expected.items():
+        assert subprocess.check_output(["mcopy", "-i", disk, "::" + name, "-"]) == data
+    subprocess.run(["mcopy", "-i", disk, "::PASS.TXT", "-"], check=True)
