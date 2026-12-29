@@ -32,8 +32,8 @@ to make progress can deadlock. See the [port notes](port.md) for other limits.
   bytes through DOS redirection and exclusive file creation. The
   [trap test](../tests/trap/main.blood) checks the runtime failure exit code.
   These tests run under DOSBox and FreeDOS 1.4 in QEMU.
-* [The installer tests](../tests/test_media.py) use FDINST from FDNPKG
-  0.99.7a and FDIMPLES 0.11.9 in DOSBox Staging. They check installation,
+* [The installer tests](../tests/test_media.py) use FDNPKG 0.99.7a, its
+  FDINST utility and FDIMPLES 0.11.9 in DOSBox Staging. They check installation,
   program output and removal with the actual release files.
 
 The [application backlog](../TODO.md) lists proposed tests. Those programs

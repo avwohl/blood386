@@ -49,6 +49,23 @@ packages appear, check that the path passed to FDIMPLES contains both
 illustrates the menu. The [command reference](https://help.fdos.org/en/hhstndrd/base/fdimples.htm)
 covers local repository paths.
 
+### Use FDNPKG with the add-on index
+
+For a temporary local repository, copy `%DOSDIR%\BIN\FDNPKG.CFG` to a new
+file such as `C:\B386.CFG`. Keep its directory mappings and replace the
+`REPO` lines in the copy with just `REPO D:\PACKAGES\DEVEL` for the CD
+or `REPO C:\B386\PACKAGES\DEVEL` for the extracted repository.
+In a session with no existing `FDNPKG.CFG` override, run
+
+```bat
+SET FDNPKG.CFG=C:\B386.CFG
+FDNPKG INSTALL BLOOD386
+SET FDNPKG.CFG=
+```
+
+This looks up the package by name. For a single install, using the ZIP
+directly is simpler.
+
 ### Network CD drives
 
 The [mTCP NetCD announcement](https://sourceforge.net/p/freedos/mailman/message/59443899/)

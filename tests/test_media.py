@@ -1,5 +1,6 @@
 """Verify a built release, including installation with the FreeDOS tools."""
 
+import gzip
 import hashlib
 import os
 import re
@@ -38,7 +39,9 @@ def test_release(release):
         iso.close()
     payload = (release / "BLOOD386.ZIP").read_bytes()
     assert media["PACKAGES/DEVEL/BLOOD386.ZIP"] == payload
-    header, entry = media["PACKAGES/DEVEL/INDEX.LST"].decode("ascii").splitlines()
+    index = media["PACKAGES/DEVEL/INDEX.LST"]
+    assert gzip.decompress(media["PACKAGES/DEVEL/INDEX.GZ"]) == index
+    header, entry = index.decode("ascii").splitlines()
     assert header.startswith("FD-REPOv1\t") and header.endswith("\tdevel\t1")
     name, version, _, crc = entry.split("\t")
     assert name == "blood386" and crc == f"{zlib.crc32(payload):08X}"
@@ -63,7 +66,7 @@ def test_release(release):
         assert wheel.read(f"blood386-{version}.dist-info/licenses/LICENSE")
 
 
-@pytest.mark.parametrize("mode", ["direct", "iso", "directory"])
+@pytest.mark.parametrize("mode", ["direct", "index", "iso", "directory"])
 def test_install(release, mode, dosbox, tmp_path):
     if not os.environ.get("FDNPKG_ZIP"):
         pytest.skip("set FDNPKG_ZIP to the FreeDOS fdnpkg.zip")
@@ -83,6 +86,14 @@ def test_install(release, mode, dosbox, tmp_path):
     if mode == "direct":
         (tmp_path / "BLOOD386.ZIP").write_bytes((release / "BLOOD386.ZIP").read_bytes())
         commands.append("fdinst install BLOOD386.ZIP")
+    elif mode == "index":
+        iso = release / "BLOOD386.ISO"
+        with zipfile.ZipFile(os.environ["FDNPKG_ZIP"]) as tools:
+            (bindir / "FDNPKG.EXE").write_bytes(tools.read("BIN/FDNPKG.EXE"))
+        (bindir / "FDNPKG.CFG").write_bytes(
+            b"dir devel C:\\DEVEL\r\ninstallsources 0\r\nREPO D:\\PACKAGES\\DEVEL\r\n"
+        )
+        commands.append("fdnpkg install blood386")
     else:
         if not os.environ.get("FDIMPLES_ZIP"):
             pytest.skip("set FDIMPLES_ZIP and use DOSBox Staging for AUTOTYPE")

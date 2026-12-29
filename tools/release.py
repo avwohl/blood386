@@ -1,6 +1,7 @@
 """Build the host packages and an independent FreeDOS add-on repository."""
 
 import argparse
+import gzip
 import hashlib
 import subprocess
 import sys
@@ -121,6 +122,7 @@ This product uses DOS/32 Advanced DOS Extender technology.
         ),
         "PACKAGES/DEVEL/BLOOD386.ZIP": package,
         "PACKAGES/DEVEL/INDEX.LST": dos_text(index),
+        "PACKAGES/DEVEL/INDEX.GZ": gzip.compress(dos_text(index), mtime=0),
         "PACKAGES/PKG_INFO/BLOOD386.LSM": files["APPINFO/BLOOD386.LSM"],
         "PACKAGES/PKG_INFO/BLOOD386.LST": dos_text(listing),
     }

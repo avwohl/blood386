@@ -18,7 +18,8 @@ the files named in the new `SHA256SUMS` and the checksum file itself.
   and the complete host source distribution renamed to `B386.TGZ`.
 * `B386REPO.ZIP` wraps the package with a `DEVEL\INDEX.LST` containing
   its CRC32 and a `PKG_INFO` directory containing metadata and a file
-  list. These let FDIMPLES discover the add-on independently.
+  list. These let FDIMPLES discover the add-on independently. FDNPKG
+  reads the same index compressed as `DEVEL\INDEX.GZ`.
 * `BLOOD386.ISO` carries the same repository as a level 1 ISO 9660 data CD.
 
 ## Verify
@@ -30,7 +31,7 @@ build. Run `python -m pytest -q -rs` and check the skip summary. See
 For the installer tests, point `FDNPKG_ZIP` at the unmodified FreeDOS 1.4
 [FDNPKG archive](https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.4/net/fdnpkg.zip).
 The [CI workflow](../.github/workflows/test.yml) pins the download by SHA-256,
-installs the package directly in DOSBox, and boots FreeDOS under QEMU with a
+tests the ZIP and FDNPKG lookup in DOSBox, and boots FreeDOS under QEMU with a
 second blank floppy for the installed programs.
 
 To test both menu paths, also point `FDIMPLES_ZIP` at
