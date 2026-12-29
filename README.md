@@ -7,9 +7,9 @@ later. **Build on a modern computer. Run the resulting EXE on DOS.**
 
 ## Try it on FreeDOS
 
-Use `BLOOD386.ZIP` from the [current build](docs/release.md) for the examples
-and tests. The [published 0.1.0a1 package](https://github.com/avwohl/blood386/releases/tag/v0.1.0a1)
-includes the examples only. Run these commands from the ZIP directory.
+Download [BLOOD386.ZIP](https://github.com/avwohl/blood386/releases/download/v0.1.0a2/BLOOD386.ZIP)
+for the examples and tests. Leave the ZIP intact and run these commands
+from its directory.
 
 ```bat
 FDINST INSTALL BLOOD386.ZIP

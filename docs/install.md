@@ -1,22 +1,19 @@
 # Install Blood386
 
-For the examples and DOS tests, use the **0.1.0a2** files in `dist/release`
-from a [current build](release.md). Choose one installation method below.
+Choose one of the three DOS downloads from the
+[0.1.0a2 prerelease](https://github.com/avwohl/blood386/releases/tag/v0.1.0a2).
+Each includes the same seven examples and [DOS tests](programs.md#dos-test-programs).
 Install the host compiler separately to build or change programs.
-
-The links in this table point to the [earlier 0.1.0a1 release](https://github.com/avwohl/blood386/releases/tag/v0.1.0a1).
-Its installer includes only the seven examples and has no `TESTS` directory.
 
 | Download | Use it for |
 | --- | --- |
-| [BLOOD386.ZIP](https://github.com/avwohl/blood386/releases/download/v0.1.0a1/BLOOD386.ZIP) | One local FreeDOS package for FDINST or FDNPKG |
-| [B386REPO.ZIP](https://github.com/avwohl/blood386/releases/download/v0.1.0a1/B386REPO.ZIP) | An FDIMPLES repository on a hard disk or USB drive |
-| [BLOOD386.ISO](https://github.com/avwohl/blood386/releases/download/v0.1.0a1/BLOOD386.ISO) | The same repository on a nonbootable ISO 9660 data CD |
-| [Python wheel](https://github.com/avwohl/blood386/releases/download/v0.1.0a1/blood386-0.1.0a1-py3-none-any.whl) | Install the host compiler |
-| [Source archive](https://github.com/avwohl/blood386/releases/download/v0.1.0a1/blood386-0.1.0a1.tar.gz) | Build from source with examples, tests and documentation |
+| [BLOOD386.ZIP](https://github.com/avwohl/blood386/releases/download/v0.1.0a2/BLOOD386.ZIP) | One local FreeDOS package for FDINST or FDNPKG |
+| [B386REPO.ZIP](https://github.com/avwohl/blood386/releases/download/v0.1.0a2/B386REPO.ZIP) | An FDIMPLES repository on a hard disk or USB drive |
+| [BLOOD386.ISO](https://github.com/avwohl/blood386/releases/download/v0.1.0a2/BLOOD386.ISO) | The same repository on a nonbootable ISO 9660 data CD |
+| [Python wheel](https://github.com/avwohl/blood386/releases/download/v0.1.0a2/blood386-0.1.0a2-py3-none-any.whl) | Install the host compiler |
+| [Source archive](https://github.com/avwohl/blood386/releases/download/v0.1.0a2/blood386-0.1.0a2.tar.gz) | Build from source with examples, tests and documentation |
 
-Use `SHA256SUMS` from the same build as the ZIP or ISO.
-The [0.1.0a1 checksums](https://github.com/avwohl/blood386/releases/download/v0.1.0a1/SHA256SUMS) apply only to the downloads above.
+Compare the hash of your download with [SHA256SUMS](https://github.com/avwohl/blood386/releases/download/v0.1.0a2/SHA256SUMS).
 Use `Get-FileHash BLOOD386.ISO` in PowerShell or `sha256sum BLOOD386.ISO` on Linux,
 substituting the name of the file you downloaded.
 

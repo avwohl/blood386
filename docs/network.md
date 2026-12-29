@@ -5,7 +5,7 @@ IPv4, TCP, TLS and SSH in the guest. The host runs local test servers.
 The [DOSBox relay tests](../tests/test_transfer.py) remain useful on machines
 without a virtual network card. The 0.1.0a2 installer includes both
 `NETTEST.EXE` and the relay client `TRANSFER.EXE` in `DEVEL\BLOOD386\TESTS`.
-The published 0.1.0a1 installer contains the examples only.
+See the [installation guide](install.md) for the ZIP and ISO downloads.
 
 ## Build and test
 
