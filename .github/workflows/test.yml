@@ -6,7 +6,7 @@ permissions:
 jobs:
   dos:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Check out Blood's language examples and ABI package
@@ -36,6 +36,9 @@ jobs:
           curl -fsSL --retry 3 https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.4/net/fdnpkg.zip -o fdnpkg.zip
           echo '3682accb270268638a7d7cae7a97e6590cb8bb73ea7c955540f6f55cc1ae8fe6  fdnpkg.zip' | sha256sum -c -
           echo "FDNPKG_ZIP=$PWD/fdnpkg.zip" >> "$GITHUB_ENV"
+          curl -fsSL --retry 3 https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.4/net/crynwr.zip -o crynwr.zip
+          echo 'b5761639a1bf4ad4fa93bfa4643ca62ae46d08412c78d45ae1b5e10d91d0b9c8  crynwr.zip' | sha256sum -c -
+          echo "CRYNWR_ZIP=$PWD/crynwr.zip" >> "$GITHUB_ENV"
       - name: Install Blood 0.0.25
         working-directory: ${{ runner.temp }}
         run: |
@@ -50,7 +53,8 @@ jobs:
         env:
           BLOOD386_RANDOM_PAIRS: "100000"
         run: |
-          python -m pip install '.[test,media]'
+          python -m pip install '.[test,media,network]'
+          export BLOOD386_NETWORK="$PWD/build/native/NETTEST.EXE"
           python tools/release.py --iso
           (cd dist/release && sha256sum -c SHA256SUMS)
           BLOOD386_RELEASE="$PWD/dist/release" BLOOD_SOURCE="$PWD/build/reference" python -m pytest -q -rs

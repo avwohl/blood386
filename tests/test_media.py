@@ -4,12 +4,17 @@ import gzip
 import hashlib
 import os
 import re
+import tarfile
 import zipfile
 import zlib
 from io import BytesIO
 from pathlib import Path
 
 import pytest
+
+EXAMPLES = {"HELLO", "ARGS", "WC", "DIVIDE", "CLOCK", "TASKS", "FILES"}
+TESTS = {"CONSOLE", "SUDOKU", "PROBE", "STREAMS", "TRAP", "TRANSFER", "NETTEST"}
+TEST_DIR = "DEVEL/BLOOD386/TESTS/"
 
 
 @pytest.fixture(scope="module")
@@ -59,7 +64,53 @@ def test_release(release):
         assert listing == [path.replace("/", "\\") for path in package.namelist()]
         source = (release / f"blood386-{version}.tar.gz").read_bytes()
         assert package.read("SOURCE/BLOOD386/B386.TGZ") == source
-        for doc in ("LICENSE", "BLOOD", "DOS32A", "NOTICES", "UNICODE"):
+        expected = {f"DEVEL/BLOOD386/{name}.EXE" for name in EXAMPLES}
+        expected.update(f"{TEST_DIR}{name}.EXE" for name in TESTS)
+        assert {p for p in package.namelist() if p.endswith(".EXE")} == expected
+        for exe in expected:
+            assert package.read(exe).startswith(b"MZ")
+        if os.environ.get("BLOOD386_NETWORK"):
+            assert (
+                package.read(TEST_DIR + "NETTEST.EXE")
+                == Path(os.environ["BLOOD386_NETWORK"]).read_bytes()
+            )
+        root = Path(__file__).resolve().parents[1]
+        guide = (root / "docs/dos-tests.txt").read_text(encoding="ascii")
+        assert package.read(TEST_DIR + "README.TXT") == media["TESTS.TXT"]
+        assert media["TESTS.TXT"] == guide.replace("\n", "\r\n").encode("ascii")
+        for name in (
+            "RUNTESTS.BAT",
+            "ROGUE.IN",
+            "SOKOBAN.IN",
+            "ADVENT.IN",
+            "RESTORE.IN",
+            "SUDOKU.IN",
+        ):
+            text = (root / "tests/replay" / name).read_text(encoding="ascii")
+            assert package.read(TEST_DIR + name) == text.replace("\n", "\r\n").encode("ascii")
+        for name in ("README.TXT", "DEVEL/BLOOD386/README.TXT", TEST_DIR + "README.TXT"):
+            text = media[name] if name in media else package.read(name)
+            assert b"RUNTESTS" in text and b"Sudoku" in text
+        with tarfile.open(fileobj=BytesIO(source)) as src:
+            for name in (
+                "docs/dos-tests.txt",
+                "docs/network.md",
+                "native/main.blood",
+                "tests/replay/RUNTESTS.BAT",
+                "tests/transfer/sftp.blood",
+            ):
+                assert src.getmember(f"blood386-{version}/{name}").size
+        for doc in (
+            "LICENSE",
+            "BLOOD",
+            "DOS32A",
+            "NOTICES",
+            "UNICODE",
+            "MPPORT",
+            "LWIP",
+            "LIBSSH2",
+            "MBEDTLS",
+        ):
             assert package.read(f"DOC/BLOOD386/{doc}.TXT")
     with zipfile.ZipFile(release / f"blood386-{version}-py3-none-any.whl") as wheel:
         assert wheel.read("blood386/dos.asm")
@@ -122,9 +173,17 @@ def test_install(release, mode, dosbox, tmp_path):
             "clock > CLOCK.OUT",
             "tasks > TASKS.OUT",
             "files > FILES.OUT",
+            r"cd \DEVEL\BLOOD386\TESTS",
+            *[f"if not exist {name}.EXE goto fail" for name in sorted(TESTS)],
+            # DOSBox's CALL restores stdout before the batch starts.
+            r"command /c RUNTESTS.BAT > C:\TESTS.OUT",
+            "if exist BEACON.SAV goto fail",
+            "if exist COPY.BIN goto fail",
+            "cd \\",
             "fdinst remove BLOOD386",
             "if errorlevel 1 goto fail",
             r"if exist C:\DEVEL\BLOOD386\HELLO.EXE goto fail",
+            *[rf"if exist C:\DEVEL\BLOOD386\TESTS\{name}.EXE goto fail" for name in sorted(TESTS)],
             r"if exist C:\FREEDOS\PACKAGES\BLOOD386.LST goto fail",
             "echo success > PASS.TXT",
             ":fail",
@@ -134,6 +193,10 @@ def test_install(release, mode, dosbox, tmp_path):
     (tmp_path / "RUN.BAT").write_bytes(("\r\n".join(commands) + "\r\n").encode("ascii"))
     files = dosbox(tmp_path, iso=iso)
     assert "PASS.TXT" in files
+    transcript = files["TESTS.OUT"].read_bytes()
+    assert b"Offline tests passed." in transcript
+    for text in (b"escaped", b"delivered", b"Beacon. The bay glows.", b"Dos386"):
+        assert text in transcript
     hello = b"Hello from Blood on a 386!\r\n"
     assert files["HELLO.OUT"].read_bytes() == hello
     assert files["ARGS.OUT"].read_bytes() == b"[hi]\r\n[two words]\r\n"

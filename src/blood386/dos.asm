@@ -7,6 +7,8 @@ trap_msg db 'Blood runtime trap', 13, 10
 trap_len equ $ - trap_msg
 
 section .bss
+global dos_exit_hook
+dos_exit_hook resd 1
 ; std.rt.arg_at reads a u64 per slot, including on 32-bit targets.
 args resq 66
 tail resb 128
@@ -101,6 +103,13 @@ dos_start:
 __wasi_proc_exit:
     mov eax, [esp+4]
 terminate:
+    ; A resident packet driver must release its receiver before DOS reclaims it.
+    cmp dword [dos_exit_hook], 0
+    je .exit
+    push eax
+    call [dos_exit_hook]
+    pop eax
+.exit:
     mov ah, 4ch
     int 21h
 
@@ -120,6 +129,23 @@ dos_heap_pages:
     ret
 dos_no_grow:
     mov eax, -1
+    ret
+
+; Network byte order on an 80386. BSWAP requires a 486.
+global dos_bswap32, dos_bswap64
+dos_bswap32:
+    mov eax, [esp+4]
+    jmp swap_eax
+dos_bswap64:
+    mov edx, [esp+4]
+    mov eax, [esp+8]
+    xchg dl, dh
+    rol edx, 16
+    xchg dl, dh
+swap_eax:
+    xchg al, ah
+    rol eax, 16
+    xchg al, ah
     ret
 
 ; Blood 0.0.25 passes one iovec { pointer, length } to each fd operation.

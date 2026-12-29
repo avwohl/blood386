@@ -1,5 +1,8 @@
 recursive-include docs *.md *.svg *.txt
 recursive-include examples *.blood
-recursive-include tests *.blood *.py
+recursive-include tests *.blood *.py *.asm *.c
+include tests/replay/*.IN tests/replay/RUNTESTS.BAT
+recursive-include native *.blood *.c *.h *.asm
+include .github/workflows/test.yml
 include TODO.md
-include blood386.cmd tools/release.py
+include blood386.cmd tools/release.py tools/build_net.py

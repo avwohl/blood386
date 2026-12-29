@@ -54,6 +54,7 @@ def test_unimplemented_thread_import_fails_link(tmp_path):
         ["build", "--flat", "one.bin", "-o", "one.bin"],
         ["build", "-o", "package.blood"],
         ["build", "--asm", "main.blood"],
+        ["build", "--object", "math.o", "-o", "math.o"],
     ],
 )
 def test_output_collisions_are_rejected_before_compiling(tmp_path, args):

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "blood386"
-version = "0.1.0a1"
+version = "0.1.0a2"
 description = "Cross-compile Blood programs to 80386 protected-mode DOS executables"
 readme = "README.md"
 license = "MIT"
@@ -13,9 +13,10 @@ requires-python = ">=3.11"
 dependencies = ["llvmlite>=0.50,<0.51", "pyelftools>=0.32", "upyle==0.2.0"]
 
 [project.optional-dependencies]
+network = ["ziglang==0.13.0"]
 media = ["build>=1.2", "pycdlib>=1.14,<2", "setuptools>=77", "wheel"]
 run = ["uc386>=0.4.1", "unicorn>=2.1.4"]
-test = ["pytest>=8", "iced-x86>=1.21", "uc386>=0.4.1", "unicorn>=2.1.4"]
+test = ["pytest>=8", "iced-x86>=1.21", "uc386>=0.4.1", "unicorn>=2.1.4", "asyncssh>=2.20,<3"]
 
 [project.scripts]
 blood386 = "blood386.cli:main"

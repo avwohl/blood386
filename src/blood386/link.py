@@ -25,7 +25,12 @@ def link(objects: list[bytes], heap_bytes: int) -> upyle.LinkedImage:
     buffers = {TEXT: bytearray(), DATA: bytearray()}
     bss = 0
     for i, elf in enumerate(files):
-        if elf["e_machine"] != "EM_386" or elf["e_type"] != "ET_REL":
+        if (
+            elf["e_machine"] != "EM_386"
+            or elf["e_type"] != "ET_REL"
+            or elf.elfclass != 32
+            or not elf.little_endian
+        ):
             raise ValueError("expected a relocatable i386 ELF object")
         for j, section in enumerate(elf.iter_sections()):
             flags = section["sh_flags"]
@@ -48,7 +53,10 @@ def link(objects: list[bytes], heap_bytes: int) -> upyle.LinkedImage:
                 buf.extend(section.data())
             else:
                 raise ValueError(f"unsupported allocated section {section.name}")
-        for symbol in elf.get_section_by_name(".symtab").iter_symbols():
+        table = elf.get_section_by_name(".symtab")
+        if table is None:
+            raise ValueError("expected an ELF symbol table")
+        for symbol in table.iter_symbols():
             location = sections.get((i, symbol["st_shndx"]))
             if location and symbol["st_info"]["bind"] != "STB_LOCAL":
                 if symbol.name in symbols:
@@ -84,6 +92,10 @@ def link(objects: list[bytes], heap_bytes: int) -> upyle.LinkedImage:
                         continue
                     target, offset = symbols[symbol.name]
                 else:
+                    if (i, symbol["st_shndx"]) not in sections:
+                        raise ValueError(
+                            f"unsupported ELF symbol {symbol.name} in {symbol['st_shndx']}"
+                        )
                     target, offset = sections[i, symbol["st_shndx"]]
                     offset += symbol["st_value"]
                 addend = r["r_addend"] if r.is_RELA() else unpack_from("<i", buf, site)[0]

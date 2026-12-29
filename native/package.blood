@@ -1,0 +1,11 @@
+Package {
+    name: "transfer"
+    version: "0.1.0"
+    entry: "transfer.main"
+    ffi: Ffi {
+        symbols: [
+            "net_start", "net_stop", "net_http", "net_ssh", "net_send",
+            "net_read", "net_status", "net_done",
+        ]
+    }
+}

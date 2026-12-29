@@ -1,0 +1,5 @@
+Package {
+    name: "console"
+    version: "0.1.0"
+    entry: "console.main"
+}

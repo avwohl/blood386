@@ -1,0 +1,5 @@
+Package {
+    name: "ffi_probe"
+    entry: "ffi_probe.main"
+    ffi: Ffi { symbols: ["dos_reverse"] }
+}

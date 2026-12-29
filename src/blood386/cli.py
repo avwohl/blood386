@@ -8,6 +8,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from elftools.common.exceptions import ELFError
+
 from .backend import compile_ir
 from .link import flat_image, link, write_exe
 
@@ -63,6 +65,13 @@ def command_line(argv: list[str]) -> argparse.Namespace:
     build = sub.add_parser("build", help="build a standalone DOS/32A executable")
     run = sub.add_parser("run", help="run in uc386.dos_emu, pass program arguments after --")
     for p in (build, run):
+        p.add_argument(
+            "--object",
+            type=Path,
+            action="append",
+            default=[],
+            help="link a freestanding i386 ELF object (repeatable)",
+        )
         p.add_argument(
             "package",
             nargs="?",
@@ -121,17 +130,20 @@ def execute(opts: argparse.Namespace, work: Path) -> int:
         paths = [p.resolve() for p in (output, opts.flat, opts.asm) if p]
         if len(set(paths)) != len(paths):
             raise ValueError("use a separate path for each output")
+        if any(p.resolve() in paths for p in opts.object):
+            raise ValueError("use a separate path for each input object and output")
         if any(p.suffix.lower() == ".blood" for p in paths):
             raise ValueError("refusing to overwrite Blood source")
         if opts.asm:
             listing = work / "program.s"
+    objects = [p.read_bytes() for p in opts.object]
     app = frontend(opts.package.resolve(), opts.entry, work, listing)
     heap = opts.heap_kib * 1024
     if opts.action == "run" or opts.flat:
-        raw = flat_image(link([assemble(work, True), app], heap))
+        raw = flat_image(link([assemble(work, True), app, *objects], heap))
         if opts.action == "run":
             return run_flat(raw, opts)
-    image = link([assemble(work, False), app], heap)
+    image = link([assemble(work, False), app, *objects], heap)
     # upyle records the output stem in the LE resident name table.
     path = work / "out" / output.name
     path.parent.mkdir()
@@ -153,6 +165,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with tempfile.TemporaryDirectory(prefix="blood386-") as folder:
             return execute(opts, Path(folder))
-    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+    except (OSError, RuntimeError, ValueError, ELFError, subprocess.CalledProcessError) as exc:
         print(f"blood386: {exc}", file=sys.stderr)
         return 1

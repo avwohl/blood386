@@ -3,6 +3,7 @@
 import os
 import struct
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -10,8 +11,7 @@ import pytest
 from iced_x86 import CpuidFeature, Decoder, Mnemonic
 from uc386 import dos_emu
 
-from blood386.cli import assemble, frontend, main
-from blood386.link import flat_image, link, write_exe
+from blood386.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ["hello", "args", "wc", "tasks", "files", "divide", "clock"]
@@ -19,44 +19,48 @@ PROGRAMS = [*EXAMPLES, "trap", "streams"]
 BINARY = bytes(range(256)) * 513
 
 
-@pytest.fixture(scope="session")
-def programs(tmp_path_factory):
-    folder = tmp_path_factory.mktemp("dos")
-    runtime = assemble(folder, False)
-    flat = assemble(folder, True)
-    images = {}
-    for name in PROGRAMS:
-        package = ROOT / ("examples" if name in EXAMPLES else "tests") / name
-        app = frontend(package, None, tmp_path_factory.mktemp(name))
-        exe = link([runtime, app], 2 << 20)
-        write_exe(exe, folder / f"{name}.exe", 256 << 10)
-        images[name] = (exe, flat_image(link([flat, app], 2 << 20)))
-    return folder, images
-
-
-def emulate(programs, name, *args, data=b"", status=0):
-    _, images = programs
-    result = dos_emu.run(images[name][1], argv=[name, *args], stdin_bytes=data, fs_mode="strict83")
+def emulate(application, name, *args, data=b"", status=0):
+    result = dos_emu.run(
+        application(name).raw, argv=[name, *args], stdin_bytes=data, fs_mode="strict83"
+    )
     assert not result.error and not result.timed_out, result
     assert result.exit_code == status, result
     return result
 
 
-@pytest.mark.parametrize("name", PROGRAMS)
-def test_386_instructions_and_header(programs, name):
-    folder, images = programs
-    exe = (folder / f"{name}.exe").read_bytes()
+@pytest.mark.parametrize("name", [*PROGRAMS, "console", "sudoku", "transfer"])
+def test_386_instructions_and_header(application, name):
+    exe = application(name).exe.read_bytes()
     assert exe[:2] == b"MZ"
     (le,) = struct.unpack_from("<I", exe, 0x3C)
     assert exe[le : le + 2] == b"LE"
     assert struct.unpack_from("<I", exe, le + 0xAC)[0] == 256 << 10
+    check_instructions(name, application(name).text)
+
+
+def test_network_instructions(network_exe):
+    # The first LE object is text. Inspect the assembled Blood, C and NASM together.
+    exe = network_exe.read_bytes()
+
+    def read32(offset):
+        return struct.unpack_from("<I", exe, offset)[0]
+
+    le = read32(0x3C)
+    assert exe[le : le + 2] == b"LE"
+    size = read32(le + read32(le + 0x40))
+    start = read32(le + 0x80)
+    assert 0 < size <= len(exe) - start
+    check_instructions("NETTEST", exe[start : start + size])
+
+
+def check_instructions(name, text):
     allowed = {
         CpuidFeature.INTEL8086,
         CpuidFeature.INTEL186,
         CpuidFeature.INTEL286,
         CpuidFeature.INTEL386,
     }
-    for insn in Decoder(32, images[name][0].text):
+    for insn in Decoder(32, text):
         assert not insn.is_invalid
         # LLVM emits REP BSF for nonzero inputs. Newer decoders call
         # that byte sequence TZCNT. A 386 ignores REP and executes BSF.
@@ -65,10 +69,43 @@ def test_386_instructions_and_header(programs, name):
         assert set(insn.cpuid_features()) <= allowed, (name, insn.ip, str(insn))
 
 
-def test_hello_and_arguments(programs):
-    assert emulate(programs, "hello").stdout == "Hello from Blood on a 386!\n"
-    assert emulate(programs, "args").stdout == ""
-    assert emulate(programs, "args", "abc", "two words", "").stdout == "[abc]\n[two words]\n[]\n"
+def test_hello_and_arguments(application):
+    assert emulate(application, "hello").stdout == "Hello from Blood on a 386!\n"
+    assert emulate(application, "args").stdout == ""
+    assert emulate(application, "args", "abc", "two words", "").stdout == "[abc]\n[two words]\n[]\n"
+
+
+def test_c_object(tmp_path, dosbox):
+    """The same C function must accept slices in both DOS entry conventions."""
+    pytest.importorskip("ziglang")
+    package = ROOT / "tests/ffi"
+    obj, exe, flat = (tmp_path / f"PROBE.{suffix}" for suffix in ("O", "EXE", "BIN"))
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ziglang",
+            "cc",
+            "-target",
+            "x86-freestanding",
+            "-mcpu=i386",
+            "-Os",
+            "-fno-stack-protector",
+            "-c",
+            package / "reverse.c",
+            "-o",
+            obj,
+        ],
+        check=True,
+    )
+    assert (
+        main(["build", str(package), "--object", str(obj), "-o", str(exe), "--flat", str(flat)])
+        == 0
+    )
+    result = dos_emu.run(flat.read_bytes())
+    assert result.exit_code == 0 and result.stdout == "Dos386"
+    (tmp_path / "RUN.BAT").write_bytes(b"@echo off\r\nPROBE > OUT.TXT\r\nexit\r\n")
+    assert dosbox(tmp_path)["OUT.TXT"].read_bytes() == b"Dos386"
 
 
 def test_cli_outputs(tmp_path):
@@ -126,36 +163,36 @@ def test_cli_heap_exhaustion(tmp_path, capfd):
     assert not captured.out
 
 
-def test_growth_and_short_reads(programs):
+def test_growth_and_short_reads(application):
     for data in (b"", b"\x00\xff", b"abc\n", b"hello\r\n" * 12000):
         lines = data.count(b"\n")
         expected = f"{lines} lines, {len(data)} bytes\n"
-        assert emulate(programs, "wc", data=data).stdout == expected
+        assert emulate(application, "wc", data=data).stdout == expected
 
 
-def test_inline_task_io(programs):
-    assert emulate(programs, "tasks").stdout == "task 3\ntask 4\nwidth=1 sum=25\n"
+def test_inline_task_io(application):
+    assert emulate(application, "tasks").stdout == "task 3\ntask 4\nwidth=1 sum=25\n"
 
 
 @pytest.mark.parametrize("size", [0, 1, 4095, 4096, 32767, 32768, 65535, 65536, len(BINARY)])
-def test_binary_task_io(programs, size):
+def test_binary_task_io(application, size):
     data = BINARY[:size]
-    result = emulate(programs, "streams", data=data)
+    result = emulate(application, "streams", data=data)
     assert result.stdout.encode("latin1") == data
     assert result.vfiles[b"C:\\COPY.BIN"] == data
 
 
-def test_clock(programs):
-    assert emulate(programs, "clock").stdout == "DOS clock ticked\n"
+def test_clock(application):
+    assert emulate(application, "clock").stdout == "DOS clock ticked\n"
 
 
-def test_file_roundtrip(programs):
-    result = emulate(programs, "files")
+def test_file_roundtrip(application):
+    result = emulate(application, "files")
     assert result.stdout == "Blood file I/O\n"
     assert result.vfiles[b"C:\\DEMO.TXT"] == b"Blood file I/O\r\n"
 
 
-def test_division_and_errors(programs):
+def test_division_and_errors(application):
     for x, y in [
         (-90_000_000_003, 7),
         (23, -5),
@@ -167,11 +204,11 @@ def test_division_and_errors(programs):
         q = abs(x) // abs(y)
         if (x < 0) != (y < 0):
             q = -q
-        result = emulate(programs, "divide", str(x), str(y))
+        result = emulate(application, "divide", str(x), str(y))
         assert result.stdout == f"{q} remainder {x - q * y}\n"
-    assert emulate(programs, "divide", "2", "0", status=2).stderr == "invalid divisor\n"
-    assert "assertion_failed" in emulate(programs, "trap", status=101).stderr
-    assert not emulate(programs, "trap", "ok").stderr
+    assert emulate(application, "divide", "2", "0", status=2).stderr == "invalid divisor\n"
+    assert "assertion_failed" in emulate(application, "trap", status=101).stderr
+    assert not emulate(application, "trap", "ok").stderr
 
 
 def dos_batch(folder, finish, suite):
@@ -179,18 +216,33 @@ def dos_batch(folder, finish, suite):
     # out of redirected stdout without masking other extender warnings.
     batch = ["@echo off", "set DOS32A=/NOWARN:9004"]
     if suite == "install":
-        # A: holds the boot files and ZIP. B: is a fresh installation target.
+        # A: holds the boot files. C: holds the package and installed programs.
         batch.extend(
             [
                 r"set DOSDIR=A:\FREEDOS",
                 r"set TEMP=A:\FREEDOS",
                 r"mkdir A:\FREEDOS",
                 r"mkdir A:\FREEDOS\BIN",
-                r"echo dir devel B:\DEVEL>A:\FREEDOS\BIN\FDNPKG.CFG",
-                "FDINST INSTALL BLOOD386.ZIP > INST.LOG",
+                r"echo dir devel C:\DEVEL>A:\FREEDOS\BIN\FDNPKG.CFG",
+                r"FDINST INSTALL C:\BLOOD386.ZIP > INST.LOG",
                 "if errorlevel 1 goto failed",
-                r"if not exist B:\DEVEL\BLOOD386\HELLO.EXE goto failed",
-                r"set PATH=B:\DEVEL\BLOOD386;A:\.",
+                r"if not exist C:\DEVEL\BLOOD386\TESTS\NETTEST.EXE goto failed",
+                r"set PATH=C:\DEVEL\BLOOD386;C:\DEVEL\BLOOD386\TESTS;A:\.",
+                r"C:",
+                r"cd \DEVEL\BLOOD386\TESTS",
+                r"console rogue < ROGUE.IN > A:\ROGUE.OUT",
+                "if errorlevel 1 goto failed",
+                r"console sokoban < SOKOBAN.IN > A:\SOKO.OUT",
+                "if errorlevel 1 goto failed",
+                r"console advent < ADVENT.IN > A:\SAVE.OUT",
+                "if errorlevel 1 goto failed",
+                r"console advent < RESTORE.IN > A:\LOAD.OUT",
+                "if errorlevel 1 goto failed",
+                r"sudoku solve < SUDOKU.IN > A:\GRID.OUT",
+                "if errorlevel 1 goto failed",
+                r"probe > A:\PROBE.OUT",
+                "if errorlevel 1 goto failed",
+                "A:",
             ]
         )
     if suite == "streams":
@@ -238,10 +290,10 @@ def dos_batch(folder, finish, suite):
 
 
 @pytest.mark.parametrize("suite", ["examples", "streams"])
-def test_dosbox(programs, dosbox, suite, tmp_path):
+def test_dosbox(application, dosbox, suite, tmp_path):
     """Boot the actual MZ/LE files with DOS/32A and DOS redirection."""
     for name in PROGRAMS:
-        (tmp_path / f"{name}.exe").write_bytes((programs[0] / f"{name}.exe").read_bytes())
+        (tmp_path / f"{name}.exe").write_bytes(application(name).exe.read_bytes())
     expected = dos_batch(tmp_path, "exit", suite)
     files = dosbox(tmp_path)
     for name, data in expected.items():
@@ -250,80 +302,30 @@ def test_dosbox(programs, dosbox, suite, tmp_path):
 
 
 @pytest.mark.parametrize("suite", ["examples", "streams", "install"])
-def test_freedos(programs, tmp_path, suite):
-    """Boot FreeDOS from a disposable FAT12 floppy, then inspect the disk."""
-    archive = os.environ.get("FREEDOS_ZIP")
-    if not archive:
-        pytest.skip("set FREEDOS_ZIP to the FreeDOS 1.4 Floppy Edition archive")
-    source = tmp_path / "original.img"
-    disk = tmp_path / "test.img"
-    with zipfile.ZipFile(archive) as z:
-        original = z.read("144m/x86BOOT.img")
-    source.write_bytes(original)
-    # Keep the FreeDOS boot sector and its exact 1.44 MB geometry.
-    blank = bytearray(len(original))
-    blank[:512] = original[:512]
-    for sector in (1, 10):
-        blank[sector * 512 : sector * 512 + 3] = b"\xf0\xff\xff"
-    disk.write_bytes(blank)
-    subprocess.run(
-        ["mcopy", "-i", source, "::KERNEL.SYS", "::FREEDOS/BIN/COMMAND.COM", tmp_path],
-        check=True,
-    )
+def test_freedos(application, tmp_path, suite, freedos):
     expected = dos_batch(tmp_path, "DONE.COM", suite)
-    (tmp_path / "FDCONFIG.SYS").write_bytes(
-        b"FILES=40\r\nSHELL=A:\\COMMAND.COM A:\\ /E:2048 /P=A:\\RUN.BAT\r\n"
-    )
-    # Signal completion through QEMU's isa-debug-exit port.
-    (tmp_path / "DONE.COM").write_bytes(b"\xba\xf4\x00\xb0\x2a\xee\xf4")
-    files = ["KERNEL.SYS", "COMMAND.COM", "FDCONFIG.SYS", "RUN.BAT", "DONE.COM", "IN.TXT"]
+    files = ["IN.TXT"]
+    package = None
     names = ["streams"] if suite == "streams" else [*EXAMPLES, "trap"]
-    drives = []
     if suite == "install":
         if not os.environ.get("FDNPKG_ZIP") or not os.environ.get("BLOOD386_RELEASE"):
             pytest.skip("set FDNPKG_ZIP and BLOOD386_RELEASE to test the package on FreeDOS")
         with zipfile.ZipFile(os.environ["FDNPKG_ZIP"]) as tools:
             (tmp_path / "FDINST.EXE").write_bytes(tools.read("BIN/FDINST.EXE"))
-        files.extend(
-            ["FDINST.EXE", Path(os.environ["BLOOD386_RELEASE"]).resolve() / "BLOOD386.ZIP"]
+        from test_applications import DELIVERY, ESCAPE, RESTORED, SAVED, SOLUTION, dos_text
+
+        files.append("FDINST.EXE")
+        package = Path(os.environ["BLOOD386_RELEASE"]).resolve() / "BLOOD386.ZIP"
+        names = []  # Every Blood executable must come from FDINST.
+        expected.update(
+            {
+                "ROGUE.OUT": dos_text(ESCAPE),
+                "SOKO.OUT": dos_text(DELIVERY),
+                "SAVE.OUT": dos_text(SAVED),
+                "LOAD.OUT": dos_text(RESTORED),
+                "GRID.OUT": dos_text(SOLUTION + "\n"),
+                "PROBE.OUT": b"Dos386",
+            }
         )
-        names = ["trap"]  # All seven examples must come from the installed package.
-        (tmp_path / "target.img").write_bytes(blank)
-        drives = ["-drive", "file=target.img,format=raw,if=floppy,index=1"]
-    executables = [programs[0] / f"{name}.exe" for name in names]
-    subprocess.run(["mcopy", "-i", disk, *files, *executables, "::"], cwd=tmp_path, check=True)
-    result = subprocess.run(
-        [
-            "qemu-system-i386",
-            "-cpu",
-            "486",
-            "-m",
-            "16",
-            "-drive",
-            "file=test.img,format=raw,if=floppy",
-            *drives,
-            "-boot",
-            "a",
-            "-nic",
-            "none",
-            "-display",
-            "none",
-            "-serial",
-            "none",
-            "-monitor",
-            "none",
-            "-no-reboot",
-            "-device",
-            "isa-debug-exit,iobase=0xf4,iosize=0x04",
-        ],
-        cwd=tmp_path,
-        check=False,
-        timeout=90,
-    )
-    assert result.returncode == 2 * 42 + 1
-    subprocess.run(["mdir", "-i", disk, "::"], check=True)
-    if suite == "install":
-        subprocess.run(["mcopy", "-i", disk, "::INST.LOG", "-"], check=True)
-    for name, data in expected.items():
-        assert subprocess.check_output(["mcopy", "-i", disk, "::" + name, "-"]) == data
-    subprocess.run(["mcopy", "-i", disk, "::PASS.TXT", "-"], check=True)
+    files.extend(application(name).exe for name in names)
+    freedos(files, expected, package=package)

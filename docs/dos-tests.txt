@@ -1,0 +1,63 @@
+Blood386 DOS tests
+==================
+
+Run the offline tests from the installed directory on a writable drive.
+
+C:
+CD \DEVEL\BLOOD386\TESTS
+RUNTESTS
+
+The batch file stops if BEACON.SAV or COPY.BIN already exists. It removes
+its own copies after successful runs. A successful run ends with
+"Offline tests passed." No network driver or server is needed.
+
+Individual commands
+-------------------
+
+CONSOLE rogue < ROGUE.IN       Dungeon moves, key pickup and escape
+CONSOLE sokoban < SOKOBAN.IN   Crate pushes, a blocked move and undo
+CONSOLE advent < ADVENT.IN     Save the room and lens in BEACON.SAV
+CONSOLE advent < RESTORE.IN    Restore the save in another process
+SUDOKU solve < SUDOKU.IN       Solve the sample 81-cell puzzle
+SUDOKU url < SUDOKU.IN         Encode the puzzle as a URL query
+STREAMS < SUDOKU.IN            Create COPY.BIN and echo the file
+PROBE                          C interop prints Dos386
+TRAP ok                        Expect success. TRAP alone tests error 101.
+
+The three console scenarios use original maps and text. Rogue and Sokoban
+also accept a line of moves from the keyboard. Use W/A/S/D in lowercase,
+z to undo in Sokoban and q to quit. For Sudoku, use solve, grid, dots,
+zeros or url with redirected input. Supply nine rows or 81 cells, using
+dots or zeros for blanks. The Advent save command replaces BEACON.SAV.
+
+Network tests
+-------------
+
+Use a separate test network and disposable credentials. The host test
+harness supplies random bytes, credentials and local servers automatically.
+For a manual run, use NETTEST with DHCP and a loaded packet driver at INT
+60h (pkt). The ne2k option resets a virtual NE2000 at port 300h directly.
+Use ne2k only with that card and no resident driver controlling it.
+
+NETTEST pkt wget 10.0.2.2 8080 /data GET.BIN
+NETTEST pkt https 10.0.2.2 8443 /data GET.BIN
+NETTEST pkt ssh 10.0.2.2 2222 tester report
+NETTEST pkt sftp 10.0.2.2 2222 tester
+
+The sample address is QEMU's host gateway. Set the address and port for
+your own test server. Supply a new NET.RND containing 1024 random bytes
+from the host OS for EACH run. The program truncates it after reading.
+Never reuse a seed. HTTPS needs a trusted certificate in CA.DER, a matching
+server identity and a correct UTC clock. HTTP and HTTPS accept responses
+with Content-Length up to 512 KiB including headers and replace GET.BIN.
+
+SSH and SFTP need NET.PWD (test password without newline) and HOST.SHA
+(32 raw SHA-256 bytes over the trusted SSH host key blob). Get the pin
+independently from the server operator. SFTP uploads SEND.BIN, overwrites
+remote sample.bin and local GET.BIN and expects remote missing.bin to be
+absent. TRANSFER.EXE needs the DOSBox host relay in tests/test_transfer.py.
+Do not use it to connect to a server directly.
+
+Read docs/network.md in the source archive for build and server setup.
+See DOC\BLOOD386 under DOSDIR for licenses and third-party notices.
+This product uses DOS/32 Advanced DOS Extender technology.

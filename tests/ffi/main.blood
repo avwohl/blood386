@@ -1,0 +1,14 @@
+namespace ffi_probe
+
+pub extern service Native {
+    fn reverse(input: [u8], mut output: [u8]) -> i32 = "dos_reverse"
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let buf = [0u8; 6]
+    provide { Native } {
+        if Native.reverse("683soD", mut buf) != 6 { return 1 }
+    }
+    std.sys.Stdio.write_out(buf)?
+    0
+}

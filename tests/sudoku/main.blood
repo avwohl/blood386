@@ -1,0 +1,115 @@
+namespace sudoku
+
+priv struct Grid {
+    cells: [u8; 81] = [0u8; 81],
+    // Nine row masks, nine columns and nine boxes. Bit zero stays unused.
+    used: [u32; 27] = [0u32; 27],
+}
+
+priv fn box_index(i: u64) -> u64 { 18 + (i / 27) * 3 + (i % 9) / 3 }
+
+priv fn free_digits(grid: Grid, i: u64) -> u32 {
+    let taken = grid.used[i / 9] | grid.used[9 + i % 9] | grid.used[box_index(i)]
+    0x3fe & ~taken
+}
+
+// Toggle the same bit on placement and on backtracking.
+priv fn toggle(mut grid: Grid, i: u64, digit: u8) {
+    let bit = 1u32 << digit.to_u32()
+    grid.cells[i] ^= digit
+    grid.used[i / 9] ^= bit
+    grid.used[9 + i % 9] ^= bit
+    grid.used[box_index(i)] ^= bit
+}
+
+priv fn parse(raw: str) -> Grid fails { std.Malformed } {
+    let text = raw.trim()
+    if text.starts_with("?puzzle=") {
+        let decoded = ""
+        std.enc.push_percent_decode_form(mut decoded, text[8..text.len()])?
+        text = decoded.trim()
+    }
+    let rows = text.lines()
+    if rows.len() != 1 && rows.len() != 9 { fail std.Malformed { at: 0 } }
+    let width: u64 = if rows.len() == 1 { 81 } else { 9 }
+    let grid = Grid {}
+    let pos: u64 = 0
+    for row in rows {
+        let start = pos
+        for ch in std.bytes.of_str(row) {
+            if ch == ' ' || ch == '\t' || ch == '|' { continue }
+            if pos - start == width { fail std.Malformed { at: pos } }
+            if ch >= '1' && ch <= '9' {
+                let digit = ch - '0'
+                if free_digits(grid, pos) & (1u32 << digit.to_u32()) == 0 { fail std.Malformed { at: pos } }
+                toggle(mut grid, pos, digit)
+            } else if ch != '0' && ch != '.' { fail std.Malformed { at: pos } }
+            pos += 1
+        }
+        if pos - start != width { fail std.Malformed { at: pos } }
+    }
+    grid
+}
+
+priv fn solve(mut grid: Grid) -> bool {
+    // Try the most constrained blank first.
+    let best: u64 = 81
+    let options: u32 = 0
+    for i in 0..81 {
+        if grid.cells[i] != 0 { continue }
+        let mask = free_digits(grid, i)
+        if mask == 0 { return false }
+        if best == 81 || mask.popcount() < options.popcount() {
+            best = i
+            options = mask
+        }
+    }
+    if best == 81 { return true }
+    for digit in 1u8..=9 {
+        if options & (1u32 << digit.to_u32()) == 0 { continue }
+        toggle(mut grid, best, digit)
+        if solve(mut grid) { return true }
+        toggle(mut grid, best, digit)
+    }
+    false
+}
+
+priv fn render(grid: Grid, mode: str) -> str {
+    let text = ""
+    for i in 0..81 {
+        if i > 0 && i % 9 == 0 && (mode == "grid" || mode == "url") { text.push("\r\n") }
+        let digit = grid.cells[i]
+        if digit == 0 && mode != "zeros" { text.push(".") }
+        else { std.text.push_u64(mut text, digit.to_u64()) }
+    }
+    if mode == "url" {
+        let query = "?puzzle="
+        std.enc.push_percent(mut query, text, .Component)
+        return query
+    }
+    text
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() != 1 { return 2 }
+    let mode = args[0]
+    if mode != "dots" && mode != "zeros" && mode != "grid" && mode != "url" && mode != "solve" {
+        return 2
+    }
+    let data = std.bytes.Bytes.new()
+    while std.sys.Stdio.read_in(mut data)? > 0 {}
+    let grid = try { parse(data.to_str()?)? } catch {
+        std.Malformed {} => {
+            std.sys.Stdio.write_err_bytes("invalid puzzle\r\n")?
+            return 2
+        },
+    }
+    if mode == "solve" && !solve(mut grid) {
+        std.sys.Stdio.write_err_bytes("no solution\r\n")?
+        return 3
+    }
+    std.sys.Stdio.write_out(render(grid, mode))?
+    std.sys.Stdio.write_out("\r\n")?
+    0
+}

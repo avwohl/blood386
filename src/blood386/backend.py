@@ -114,6 +114,14 @@ def compile_ir(folder: Path, *, listing: Path | None = None) -> bytes:
             cleanup.add_global_dead_code_eliminate_pass()
             cleanup.run(program, builder)
             builder.getModulePassManager().run(program, builder)
+        # LLVM's x86 backend emits the 486 BSWAP even with cpu="i386".
+        # Redirect after optimization, which can recognize new byte swaps.
+        for bits in (32, 64):
+            try:
+                swap = program.get_function(f"llvm.bswap.i{bits}")
+            except NameError:
+                continue
+            swap.name = f"dos_bswap{bits}"
         program.verify()
         if listing:
             listing.write_text(machine.emit_assembly(program), encoding="utf-8")

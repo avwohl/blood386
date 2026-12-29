@@ -1,26 +1,71 @@
-# Blood test programs
+# DOS application tests
 
-After the compiler and runtime tests, exercise the port with larger programs.
-For each item, look first for an existing Blood implementation, check its
-license and record the source and revision. Write a Blood program where
-none is available. Keep all DOS I/O on the main thread.
+On DOS, the 0.1.0a2 package installs [the tests](docs/programs.md#dos-test-programs)
+under `DEVEL\BLOOD386\TESTS`. Run `RUNTESTS` there for the offline examples.
+Use the [network setup](docs/network.md) for the transfer tests.
 
-- [ ] **SFTP** — Transfer a binary file in both directions against a local
-  test server. Compare the bytes and check missing-file errors.
-- [ ] **SSH** — Connect to a local test server, verify its host key, run a
-  command and check stdout, stderr and exit status. Test rejection of a
-  changed host key.
-- [ ] **wget** — Fetch text and binary files from a local HTTP server.
-  Cover redirects, missing files and transfers larger than 64 KiB.
-- [ ] **Rogue** — Exercise keyboard input and text display with a repeatable
-  sequence of dungeon moves.
-- [ ] **Sokoban** — Replay a short solution and check legal pushes, blocked
-  moves, undo and the final board.
-- [ ] **Advent** — Replay a short command transcript and check room
-  descriptions, inventory and save/restore.
-- [ ] **Sudoku** — Read and write common puzzle formats, including 81-cell
-  strings with dots or zeros for blanks and multiline grids. Support URL
-  encoding and decoding. Test round trips, invalid puzzles and known solutions.
+Run these tests from a checkout with the [host toolchain](docs/install.md#install-the-compiler-on-a-modern-computer)
+and DOSBox on PATH. On Windows set `DOSBOX` to the DOSBox Staging executable.
 
-The network programs need a DOS networking interface. SSH and SFTP also
-need an SSH implementation. Use local fixtures and disposable credentials.
+```sh
+python -m pip install -e ".[test]"
+python -m pytest -q -rs tests/test_applications.py tests/test_transfer.py
+```
+
+The [native FreeDOS suite](docs/network.md) runs the network scenarios
+through QEMU's Ethernet card and also checks HTTPS. It has a separate build.
+
+- [x] **SFTP** — [Blood SFTP v3 client](tests/transfer/sftp.blood) uploads and
+  downloads a 131,328-byte file, checks the missing-file status and closes
+  both handles. The test compares the local and server copies byte for byte.
+- [x] **SSH** — [Exec probe](tests/transfer/main.blood) requests a fixed
+  command and checks separate output streams and exit code 23. Replacing
+  the server key at the same address prevents a second command from running.
+- [x] **wget** — [HTTP client](tests/transfer/http.blood) follows a redirect
+  and fetches text and a binary file over 64 KiB. A 404, a redirect loop
+  and a truncated response must each leave no output file.
+- [x] **Native networking** — [NETTEST](native/main.blood) uses DHCP and
+  lwIP with a direct NE2000 driver or an INT 60h packet driver. FreeDOS
+  tests check TLS certificate identity, SSH host-key pinning, separate
+  output streams, exit status and binary SFTP transfers.
+- [x] **Rogue** — [Dungeon replay](tests/console/main.blood) reads keys from
+  the BIOS keyboard queue and checks every frame through wall collisions,
+  key pickup and escape. A second route checks that the exit stays locked
+  without the key.
+- [x] **Sokoban** — [Warehouse replay](tests/console/main.blood) checks
+  pushes, a blocked push, undo, a change of direction and the final board.
+- [x] **Advent** — [Beacon transcript](tests/console/main.blood) checks room
+  descriptions, an inventory puzzle and a save restored by a fresh process.
+- [x] **Sudoku** — [Parser and solver](tests/sudoku/main.blood) round-trip
+  dots, zeros, multiline grids and a percent-encoded `?puzzle=` query.
+  Tests check known solutions, malformed input, conflicting clues and a
+  valid starting grid with no solution.
+
+## Test boundaries
+
+[The console tests](tests/test_applications.py) run in uc386 and DOSBox.
+[FreeDOS in QEMU](docs/port.md#build-and-test) replays the console and Sudoku
+cases on a bootable floppy. The game scenarios use original maps and text.
+
+[The relay tests](tests/test_transfer.py) run DOS executables in DOSBox.
+Blood performs synchronous file I/O on the main thread. The test harness
+relays requests and replies through closed files on a temporary drive.
+Blood handles HTTP parsing and SFTP packets. Python provides loopback TCP,
+and [AsyncSSH](https://github.com/ronf/asyncssh) provides SSH transport,
+host-key checks and the local SSH/SFTP server. Keys are generated in memory.
+The fixture accepts only a fixed `report` request and runs no system commands.
+The stderr check replays the actual SSH replies in uc386.
+
+[The native tests](tests/test_network_dos.py) run TCP/IP, TLS and SSH inside
+FreeDOS. The host supplies only the test servers and QEMU's virtual network.
+The native client and the relay client use the same Blood HTTP and SFTP code.
+
+## Sources
+
+The application fixtures are original [MIT-licensed](LICENSE) Blood386 code.
+The search of [Blood v0.0.25](https://github.com/anomalyco/blood/tree/427981f4d5a53da52eaa1f70b75170bd23c2de46)
+found no matching applications. Its [MIT-licensed](docs/licenses/Blood.txt)
+[HTTP client](https://github.com/anomalyco/blood/blob/427981f4d5a53da52eaa1f70b75170bd23c2de46/pkg/http/client/live.blood)
+needs network and polling services unavailable on DOS. Sudoku uses the
+[standard percent codec](https://github.com/anomalyco/blood/blob/427981f4d5a53da52eaa1f70b75170bd23c2de46/std/enc/percent.blood)
+from that same revision.

@@ -34,7 +34,7 @@ the linker and uses NASM only for handwritten routines.
 
 | Area | Behavior |
 | --- | --- |
-| Scheduling | One execution thread. The upstream WASI pool runs tasks inline at width one. DOS interrupts are synchronous. No worker threads, interrupt callbacks or background I/O. |
+| Scheduling | One execution thread. The upstream WASI pool runs tasks inline at width one. DOS interrupts are synchronous. The optional packet driver queues frames in real mode. Only the foreground loop enters Blood. |
 | Clocks | `std.sys.Clock` interprets DOS date and time as UTC. Sleep polls the clock on the main thread. Resolution is usually about 55 ms. A backwards clock adjustment looks like midnight. The flat emulator uses synthetic BIOS ticks. |
 | Input and output | DOS handles 0, 1 and 2. Reads and writes use INT 21h functions 3Fh and 40h in chunks of at most 32,767 bytes. Programs choose line endings. DOS displays text in its active code page. |
 | Arguments | The DOS PSP holds up to 127 bytes. Spaces and tabs split arguments outside double quotes. No shell escape expansion. |
@@ -42,7 +42,8 @@ the linker and uses NASM only for handwritten routines.
 | Memory | Default reservation of 2 MiB for the heap and 256 KiB for the DOS stack. Blood's allocator can use complete 64 KiB pages up to the reserved end. The stack has no guard page. |
 | Arithmetic | LLVM uses the 386 integer instruction set. NASM provides signed and unsigned 64-bit division and remainder. Floating-point code may require a 387. The tested examples use integer operations. |
 | Failures | Blood reports failures and traps through small diagnostic formatters. An unhandled failure returns 1 and a runtime trap returns 101. |
-| Other services | Networking, native C dependencies and OS threads are unsupported. Unresolved imports stop the link. Some upstream WASI services are stubs. Target queries still report WASI. |
+| Foreign calls | `--object` links freestanding i386 ELF objects for declared Blood FFI symbols. See the [C example](network.md#link-a-c-function). Unresolved imports stop the link. |
+| Networking | [NETTEST](network.md) adds lwIP and an Ethernet driver to one executable. General Blood socket services and OS threads remain unavailable. Target queries still report WASI. |
 
 Upstream changes its IR and runtime frequently. Updating the compiler requires
 reviewing the target layout, allocator, task scheduling and host imports.
@@ -90,6 +91,16 @@ checks. Run `python -m pytest -q -rs` to see which ran on your machine.
   the [FreeDOS 1.4 Floppy Edition archive](https://download.freedos.org/1.4/FD14-FloppyEdition.zip).
   The tests boot temporary FAT12 disks in QEMU with a 486 CPU and 16 MiB
   of RAM. They check output files and exit codes after the guest shuts down.
+  The installer test uses a disposable FAT16 hard disk and checks the
+  installed Rogue, Sokoban, Advent, Sudoku and C interop programs.
+
+The [DOS test program list](programs.md#dos-test-programs) links each
+scenario to its Blood source. The [native network tests](network.md)
+exercise HTTP, HTTPS, SSH and SFTP on FreeDOS. The DOSBox tests keep a
+separate host relay. The 386 has no `BSWAP` instruction. The Blood backend
+redirects LLVM byte swaps to assembly helpers. The optional C build replaces
+the same instruction with register exchanges and a rotate. Tests decode the
+final executable and check the instructions against the 386 target.
 
 The binary stream test runs two tasks at width one. The first reads stdin
 and creates a file exclusively. The second checks that another exclusive
@@ -112,3 +123,6 @@ extender comes from [upyle](https://github.com/avwohl/pyle), a separately
 installed GPL-3.0-or-later host dependency.
 This product uses DOS/32 Advanced DOS Extender technology.
 Include the [DOS/32A notice and conditions](licenses/DOS32A.txt) with distributed executables.
+The DOS package also includes the [MicroPython port notice](licenses/MicroPythonPort.txt)
+and copies the [network library notices](network.md#implementation-and-sources)
+into `DOC\BLOOD386` for `NETTEST.EXE`.

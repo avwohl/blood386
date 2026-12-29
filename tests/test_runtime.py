@@ -65,6 +65,15 @@ def machine(runtime):
     return new_machine(runtime)
 
 
+def test_network_byte_order(machine):
+    cpu, call = machine
+    for value in (0, 1, 0x80FF007F11223344, 0xFFFFFFFFFFFFFFFF):
+        low, high = struct.unpack("<II", struct.pack("<Q", value))
+        assert call("dos_bswap32", low) == int.from_bytes(low.to_bytes(4, "little"), "big")
+        swapped = call("dos_bswap64", low, high) | (cpu.reg_read(EDX) << 32)
+        assert swapped == int.from_bytes(value.to_bytes(8, "little"), "big")
+
+
 def division_pairs():
     rng = random.Random(386)
     edges = {0, 1, MASK}

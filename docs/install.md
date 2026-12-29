@@ -1,8 +1,11 @@
 # Install Blood386
 
-[Download the alpha release](https://github.com/avwohl/blood386/releases/tag/v0.1.0a1).
-Choose **one** installation method for the DOS examples. Install the host
-compiler separately if you want to build or change a program.
+For the examples and DOS tests, use the **0.1.0a2** files in `dist/release`
+from a [current build](release.md). Choose one installation method below.
+Install the host compiler separately to build or change programs.
+
+The links in this table point to the [earlier 0.1.0a1 release](https://github.com/avwohl/blood386/releases/tag/v0.1.0a1).
+Its installer includes only the seven examples and has no `TESTS` directory.
 
 | Download | Use it for |
 | --- | --- |
@@ -12,14 +15,15 @@ compiler separately if you want to build or change a program.
 | [Python wheel](https://github.com/avwohl/blood386/releases/download/v0.1.0a1/blood386-0.1.0a1-py3-none-any.whl) | Install the host compiler |
 | [Source archive](https://github.com/avwohl/blood386/releases/download/v0.1.0a1/blood386-0.1.0a1.tar.gz) | Build from source with examples, tests and documentation |
 
-Check your download against [SHA256SUMS](https://github.com/avwohl/blood386/releases/download/v0.1.0a1/SHA256SUMS).
+Use `SHA256SUMS` from the same build as the ZIP or ISO.
+The [0.1.0a1 checksums](https://github.com/avwohl/blood386/releases/download/v0.1.0a1/SHA256SUMS) apply only to the downloads above.
 Use `Get-FileHash BLOOD386.ISO` in PowerShell or `sha256sum BLOOD386.ISO` on Linux,
 substituting the name of the file you downloaded.
 
 ## Install the package directly
 
 Use a 386 or later with extended memory. Allow at least 8 MiB of RAM for
-the examples. At the FreeDOS prompt, change to the directory containing
+the examples and 16 MiB for the tests. At the FreeDOS prompt, change to the directory containing
 `BLOOD386.ZIP`. Keep its filename intact and leave the package compressed.
 
 ```bat
@@ -76,7 +80,7 @@ image available through its server, mount it with your CD driver, then use
 the drive letter shown in DOS. Direct mounting from a GitHub HTTP or HTTPS
 URL is unverified. The release tests use locally mounted media.
 
-## Run and remove the examples
+## Run the examples and tests
 
 With the default FreeDOS 1.4 `dir devel` setting, try
 
@@ -94,9 +98,24 @@ licenses normally go in `%DOSDIR%\DOC\BLOOD386`. The package ZIP also holds
 the full host source archive at `SOURCE\BLOOD386\B386.TGZ`. FreeDOS normally
 skips source files on installation.
 
-See [all seven commands](programs.md) before trying `FILES`, which replaces
-`DEMO.TXT`. To remove a managed installation, leave the program directory
-and run `FDINST REMOVE BLOOD386`. Files created by the examples remain.
+With the 0.1.0a2 installer, try the offline tests on a writable drive.
+
+```bat
+C:
+CD \DEVEL\BLOOD386\TESTS
+RUNTESTS
+```
+
+Look for `Offline tests passed.` The batch file stops if `BEACON.SAV` or
+`COPY.BIN` already exists. See `TESTS.TXT` on the CD or `README.TXT` in
+the installed `TESTS` directory for [individual commands](programs.md#dos-test-programs).
+[Network tests](network.md) require separate setup. Installation and
+`RUNTESTS` never initiate network connections.
+
+## Remove the package
+
+Leave the program directory and run `FDINST REMOVE BLOOD386`. Files that
+the programs created, including `DEMO.TXT` from `FILES`, can remain.
 
 ## Install the compiler on a modern computer
 
@@ -109,7 +128,8 @@ and run `FDINST REMOVE BLOOD386`. Files created by the examples remain.
    with `.venv\Scripts\Activate.ps1` in PowerShell or `. .venv/bin/activate`
    in a POSIX shell.
 3. In the download directory, run
-   `python -m pip install blood386-0.1.0a1-py3-none-any.whl`. Or unpack the
+   `python -m pip install blood386-0.1.0a2-py3-none-any.whl` for the
+   current build. Use the matching filename for older releases. Or unpack the
    source archive and run `python -m pip install .` from its top directory.
    Pip installs the Python dependencies. The wheel includes the assembler
    source used at link time.

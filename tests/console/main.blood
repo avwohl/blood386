@@ -1,0 +1,182 @@
+namespace console
+
+// Small, original seven-column maps. The wall border guards all neighbor reads.
+priv fn neighbor(pos: u64, key: u8) -> u64 {
+    match key {
+        'a' => pos - 1,
+        'd' => pos + 1,
+        'w' => pos - 7,
+        's' => pos + 7,
+        _ => pos,
+    }
+}
+
+priv fn draw(board: str, player: u64, item: u64, symbol: u8) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let frame = std.bytes.Bytes.new()
+    for i in 0..board.len() {
+        let tile = board.byte(i)
+        if i == player { frame.push_byte('@') }
+        else if i == item && tile == '+' { frame.push_byte('*') }
+        else if i == item { frame.push_byte(symbol) }
+        else { frame.push_byte(tile) }
+        if i % 7 == 6 { frame.push_str("\r\n") }
+    }
+    std.sys.Stdio.write_out(frame.view_of())?
+}
+
+priv fn dungeon() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let board = std.text.join([
+        "#######",
+        "#..#.>#",
+        "#.....#",
+        "#.....#",
+        "#######",
+    ], "")
+    let player: u64 = 8
+    let key_at: u64 = 17
+    let input = std.bytes.Bytes.new()
+    draw(board, player, key_at, 'k')?
+    loop {
+        input.clear()
+        if std.sys.Stdio.read_in(mut input)? == 0 { return 1 }
+        for key in input.view_of() {
+            if key == 'q' { return 1 }
+            let next = neighbor(player, key)
+            if next == player { continue }
+            if board.byte(next) == '#' {
+                std.sys.Stdio.write_out("wall\r\n")?
+                continue
+            }
+            if board.byte(next) == '>' && key_at != board.len() {
+                std.sys.Stdio.write_out("locked\r\n")?
+                continue
+            }
+            player = next
+            if player == key_at {
+                key_at = board.len()
+                std.sys.Stdio.write_out("key\r\n")?
+            }
+            draw(board, player, key_at, 'k')?
+            if board.byte(player) == '>' {
+                std.sys.Stdio.write_out("escaped\r\n")?
+                return 0
+            }
+        }
+    }
+}
+
+@derive(Copy)
+priv struct Position {
+    player: u64,
+    crate: u64,
+}
+
+priv fn warehouse() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let board = std.text.join([
+        "#######",
+        "#.....#",
+        "#....##",
+        "#..+..#",
+        "#######",
+    ], "")
+    let pos = Position { player: 15, crate: 16 }
+    let history: Vec<Position> = []
+    let input = std.bytes.Bytes.new()
+    draw(board, pos.player, pos.crate, 'O')?
+    loop {
+        input.clear()
+        if std.sys.Stdio.read_in(mut input)? == 0 { return 1 }
+        for key in input.view_of() {
+            if key == 'q' { return 1 }
+            if key == 'z' {
+                pos = history.pop() ?? pos
+                std.sys.Stdio.write_out("undo\r\n")?
+            } else {
+                let next = neighbor(pos.player, key)
+                if next == pos.player { continue }
+                let pushing = next == pos.crate
+                let dest = if pushing { neighbor(next, key) } else { pos.crate }
+                if board.byte(next) == '#' || board.byte(dest) == '#' {
+                    std.sys.Stdio.write_out("blocked\r\n")?
+                    continue
+                }
+                history.push(pos)
+                pos = Position { player: next, crate: dest }
+                if pushing { std.sys.Stdio.write_out("push\r\n")? }
+            }
+            draw(board, pos.player, pos.crate, 'O')?
+            if board.byte(pos.crate) == '+' {
+                std.sys.Stdio.write_out("delivered\r\n")?
+                return 0
+            }
+        }
+    }
+}
+
+priv fn describe(room: u8) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    match room {
+        0 => std.sys.Stdio.write_out("Quay. Stairs east.\r\n")?,
+        1 => std.sys.Stdio.write_out("Loft. Quay west, beacon north.\r\n")?,
+        _ => std.sys.Stdio.write_out("Beacon. The bay glows.\r\n")?,
+    }
+}
+
+priv fn save(room: u8, lens: bool) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let file = std.sys.Fs.open("BEACON.SAV", .Truncate)?
+    defer std.sys.Fs.close_quiet(move file)
+    let data = std.bytes.Bytes.new()
+    data.push_byte(room)
+    data.push_byte(if lens { 1 } else { 0 })
+    std.sys.Fs.write_all(file, data.view_of())?
+}
+
+priv fn adventure() -> u8 needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let input = std.bytes.Bytes.new()
+    while std.sys.Stdio.read_in(mut input)? > 0 {}
+    let room: u8 = 0
+    let lens = false
+    for command in input.to_str()?.lines() {
+        let action = command.trim()
+        if action == "quit" { break }
+        if action == "look" { describe(room)? }
+        else if action == "east" && room == 0 {
+            room = 1
+            describe(room)?
+        } else if action == "west" && room == 1 {
+            room = 0
+            describe(room)?
+        } else if action == "north" && room == 1 {
+            if lens {
+                room = 2
+                describe(room)?
+            } else { std.sys.Stdio.write_out("Need a lens.\r\n")? }
+        } else if action == "take lens" && room == 1 && !lens {
+            lens = true
+            std.sys.Stdio.write_out("Taken.\r\n")?
+        } else if action == "inventory" {
+            if lens { std.sys.Stdio.write_out("Brass lens.\r\n")? }
+            else { std.sys.Stdio.write_out("Empty.\r\n")? }
+        } else if action == "save" {
+            save(room, lens)?
+            std.sys.Stdio.write_out("Saved.\r\n")?
+        } else if action == "restore" {
+            let data = std.sys.Fs.read("BEACON.SAV")?
+            if data.len() != 2 || data[0] > 2 || data[1] > 1 { return 2 }
+            room = data[0]
+            lens = data[1] == 1
+            describe(room)?
+        } else { std.sys.Stdio.write_out("Can't do that.\r\n")? }
+    }
+    0
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let args = std.os.args()
+    if args.len() != 1 { return 2 }
+    match args[0] {
+        "rogue" => dungeon()?,
+        "sokoban" => warehouse()?,
+        "advent" => adventure()?,
+        _ => 2,
+    }
+}
