@@ -178,6 +178,21 @@ def dos_batch(folder, finish, suite):
     # A bare FreeDOS boot has no mouse driver. Keep DOS/32A warning 9004
     # out of redirected stdout without masking other extender warnings.
     batch = ["@echo off", "set DOS32A=/NOWARN:9004"]
+    if suite == "install":
+        # A: holds the boot files and ZIP. B: is a fresh installation target.
+        batch.extend(
+            [
+                r"set DOSDIR=A:\FREEDOS",
+                r"set TEMP=A:\FREEDOS",
+                r"mkdir A:\FREEDOS",
+                r"mkdir A:\FREEDOS\BIN",
+                r"echo dir devel B:\DEVEL>A:\FREEDOS\BIN\FDNPKG.CFG",
+                "FDINST INSTALL BLOOD386.ZIP > INST.LOG",
+                "if errorlevel 1 goto failed",
+                r"if not exist B:\DEVEL\BLOOD386\HELLO.EXE goto failed",
+                r"set PATH=B:\DEVEL\BLOOD386;A:\.",
+            ]
+        )
     if suite == "streams":
         (folder / "IN.TXT").write_bytes(BINARY)
         batch.extend(
@@ -234,7 +249,7 @@ def test_dosbox(programs, dosbox, suite, tmp_path):
     assert "PASS.TXT" in files, "DOS program returned an unexpected errorlevel"
 
 
-@pytest.mark.parametrize("suite", ["examples", "streams"])
+@pytest.mark.parametrize("suite", ["examples", "streams", "install"])
 def test_freedos(programs, tmp_path, suite):
     """Boot FreeDOS from a disposable FAT12 floppy, then inspect the disk."""
     archive = os.environ.get("FREEDOS_ZIP")
@@ -263,6 +278,18 @@ def test_freedos(programs, tmp_path, suite):
     (tmp_path / "DONE.COM").write_bytes(b"\xba\xf4\x00\xb0\x2a\xee\xf4")
     files = ["KERNEL.SYS", "COMMAND.COM", "FDCONFIG.SYS", "RUN.BAT", "DONE.COM", "IN.TXT"]
     names = ["streams"] if suite == "streams" else [*EXAMPLES, "trap"]
+    drives = []
+    if suite == "install":
+        if not os.environ.get("FDNPKG_ZIP") or not os.environ.get("BLOOD386_RELEASE"):
+            pytest.skip("set FDNPKG_ZIP and BLOOD386_RELEASE to test the package on FreeDOS")
+        with zipfile.ZipFile(os.environ["FDNPKG_ZIP"]) as tools:
+            (tmp_path / "FDINST.EXE").write_bytes(tools.read("BIN/FDINST.EXE"))
+        files.extend(
+            ["FDINST.EXE", Path(os.environ["BLOOD386_RELEASE"]).resolve() / "BLOOD386.ZIP"]
+        )
+        names = ["trap"]  # All seven examples must come from the installed package.
+        (tmp_path / "target.img").write_bytes(blank)
+        drives = ["-drive", "file=target.img,format=raw,if=floppy,index=1"]
     executables = [programs[0] / f"{name}.exe" for name in names]
     subprocess.run(["mcopy", "-i", disk, *files, *executables, "::"], cwd=tmp_path, check=True)
     result = subprocess.run(
@@ -274,6 +301,7 @@ def test_freedos(programs, tmp_path, suite):
             "16",
             "-drive",
             "file=test.img,format=raw,if=floppy",
+            *drives,
             "-boot",
             "a",
             "-nic",
@@ -294,6 +322,8 @@ def test_freedos(programs, tmp_path, suite):
     )
     assert result.returncode == 2 * 42 + 1
     subprocess.run(["mdir", "-i", disk, "::"], check=True)
+    if suite == "install":
+        subprocess.run(["mcopy", "-i", disk, "::INST.LOG", "-"], check=True)
     for name, data in expected.items():
         assert subprocess.check_output(["mcopy", "-i", disk, "::" + name, "-"]) == data
     subprocess.run(["mcopy", "-i", disk, "::PASS.TXT", "-"], check=True)

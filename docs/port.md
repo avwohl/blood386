@@ -102,10 +102,13 @@ followed by create.
 
 ## Distribution
 
+The [MIT license](../LICENSE) covers the Blood386 code and examples.
 The injected Blood runtime comes from the installed
 [Blood release](https://github.com/anomalyco/blood/releases/tag/v0.0.25).
 Keep its [MIT notice](licenses/Blood.txt) and applicable upstream
-[third-party notices](https://github.com/anomalyco/blood/blob/v0.0.25/THIRD-PARTY-NOTICES.md)
-with distributions. The bound extender comes from upyle.
+[third-party notices](licenses/Notices.txt), including the
+[Unicode license](licenses/Unicode.txt), with distributions. The bound
+extender comes from [upyle](https://github.com/avwohl/pyle), a separately
+installed GPL-3.0-or-later host dependency.
 This product uses DOS/32 Advanced DOS Extender technology.
 Include the [DOS/32A notice and conditions](licenses/DOS32A.txt) with distributed executables.

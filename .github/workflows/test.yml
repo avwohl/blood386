@@ -33,6 +33,9 @@ jobs:
           curl -fsSL --retry 3 https://download.freedos.org/1.4/FD14-FloppyEdition.zip -o fd14.zip
           echo '45b1fa7c52dd996c3bfa5e352ffcd410781b952a6ad629f15a4c9ec4bbaefc5a  fd14.zip' | sha256sum -c -
           echo "FREEDOS_ZIP=$PWD/fd14.zip" >> "$GITHUB_ENV"
+          curl -fsSL --retry 3 https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.4/net/fdnpkg.zip -o fdnpkg.zip
+          echo '3682accb270268638a7d7cae7a97e6590cb8bb73ea7c955540f6f55cc1ae8fe6  fdnpkg.zip' | sha256sum -c -
+          echo "FDNPKG_ZIP=$PWD/fdnpkg.zip" >> "$GITHUB_ENV"
       - name: Install Blood 0.0.25
         working-directory: ${{ runner.temp }}
         run: |
@@ -47,6 +50,8 @@ jobs:
         env:
           BLOOD386_RANDOM_PAIRS: "100000"
         run: |
-          python -m pip install '.[test]'
-          BLOOD_SOURCE="$PWD/build/reference" python -m pytest -q
+          python -m pip install '.[test,media]'
+          python tools/release.py --iso
+          (cd dist/release && sha256sum -c SHA256SUMS)
+          BLOOD386_RELEASE="$PWD/dist/release" BLOOD_SOURCE="$PWD/build/reference" python -m pytest -q -rs
           blood386 build examples/hello -o hello.exe

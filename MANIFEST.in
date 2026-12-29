@@ -2,3 +2,4 @@ recursive-include docs *.md *.svg *.txt
 recursive-include examples *.blood
 recursive-include tests *.blood *.py
 include TODO.md
+include blood386.cmd tools/release.py
