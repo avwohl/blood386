@@ -1,7 +1,8 @@
 # Install Blood386
 
 Use [Blood386 0.1.0a3](https://github.com/avwohl/blood386/releases/tag/v0.1.0a3) for the FreeDOS compiler. Both
-kits include `BLOOD.EXE`, `COMPILER.TXT` and seven editable `.BLD` files.
+kits include `BLOOD.EXE`, [`COMPILER.TXT`](compiler.txt) and
+[seven editable `.BLD` files](programs.md#installed-examples).
 Use a 386 or later with at least 8 MiB of RAM and a writable directory.
 The older 0.1.0a2 packages predate the DOS compiler.
 
@@ -15,7 +16,7 @@ The older 0.1.0a2 packages predate the DOS compiler.
   [use FDIMPLES](#install-with-fdimples). Switch to `C:` and run
   `CD \DEVEL\BLOOD386` for the default installation.
 
-In either directory, compile and run the hello example.
+In either directory, compile and run the [hello example](../examples/hello/main.blood).
 
 ```bat
 COPY EXAMPLES\HELLO.BLD DEMO.BLD
@@ -27,7 +28,8 @@ You should see `Hello from Blood on a 386!`. Use `EDIT DEMO.BLD` to
 change the greeting. Save and exit, then run `BLOOD DEMO.BLD` and
 `DEMO.EXE` again. Only the EXE is needed to run the compiled program.
 
-Use `-o` to choose the output filename. This example prints `3 remainder 2`.
+Use `-o` to choose the output filename. The [division example](../examples/divide/main.blood)
+prints `3 remainder 2`.
 
 ```bat
 BLOOD EXAMPLES\DIVIDE.BLD -o CALC.EXE
@@ -41,7 +43,7 @@ source file you can type into the FreeDOS editor, or
 ## Install the package directly
 
 Download [BLOOD386.ZIP](https://github.com/avwohl/blood386/releases/download/v0.1.0a3/BLOOD386.ZIP).
-Allow 16 MiB of RAM for the included tests. At the FreeDOS prompt,
+Allow 16 MiB of RAM for the [included tests](programs.md#dos-test-programs). At the FreeDOS prompt,
 change to the directory containing `BLOOD386.ZIP`. Keep its filename
 intact and leave the package compressed.
 
@@ -99,11 +101,13 @@ describes ISO support in NetDrive. The author used a
 Download the ISO over HTTPS on the host first. If you use NetDrive, make the
 image available through its server, mount it with your CD driver, then use
 the drive letter shown in DOS. Direct mounting from a GitHub HTTP or HTTPS
-URL is unverified. The release tests use locally mounted media.
+URL is unverified. The [installer tests](../tests/test_media.py) use locally mounted media.
 
 ## Run the examples and tests
 
-With the default FreeDOS 1.4 `dir devel` setting, try
+With the default FreeDOS 1.4 `dir devel` setting, try the prebuilt
+[HELLO](../examples/hello/main.blood), [ARGS](../examples/args/main.blood)
+and [WC](../examples/wc/main.blood) programs.
 
 ```bat
 C:
@@ -119,7 +123,7 @@ licenses normally go in `%DOSDIR%\DOC\BLOOD386`. The package ZIP also holds
 the full host source archive at `SOURCE\BLOOD386\B386.TGZ`. FreeDOS normally
 skips source files on installation.
 
-Try the offline tests on a writable drive.
+Run the [offline tests](../tests/replay/RUNTESTS.BAT) on a writable drive.
 
 ```bat
 C:
@@ -128,7 +132,7 @@ RUNTESTS
 ```
 
 Look for `Offline tests passed.` The batch file stops if `BEACON.SAV` or
-`COPY.BIN` already exists. See `TESTS.TXT` on the CD or `README.TXT` in
+`COPY.BIN` already exists. See [`TESTS.TXT`](dos-tests.txt) on the CD or `README.TXT` in
 the installed `TESTS` directory for [individual commands](programs.md#dos-test-programs).
 [Network tests](network.md) require separate setup. Installation and
 `RUNTESTS` never initiate network connections.
@@ -136,4 +140,4 @@ the installed `TESTS` directory for [individual commands](programs.md#dos-test-p
 ## Remove the package
 
 Leave the program directory and run `FDINST REMOVE BLOOD386`. Files that
-the programs created, including `DEMO.TXT` from `FILES`, can remain.
+the programs created, including `DEMO.TXT` from [`FILES`](../examples/files/main.blood), can remain.

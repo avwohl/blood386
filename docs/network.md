@@ -1,10 +1,11 @@
 # Native networking on FreeDOS
 
-`NETTEST.EXE` is an experimental DOS test client. It runs Ethernet, DHCP,
+[`NETTEST.EXE`](../native/main.blood) is an experimental DOS test client. It runs Ethernet, DHCP,
 IPv4, TCP, TLS and SSH in the guest. The host runs local test servers.
 The [DOSBox relay tests](../tests/test_transfer.py) remain useful on machines
 without a virtual network card. The full FreeDOS package includes both
-`NETTEST.EXE` and the relay client `TRANSFER.EXE` in `DEVEL\BLOOD386\TESTS`.
+`NETTEST.EXE` and the relay client [`TRANSFER.EXE`](../tests/transfer/main.blood)
+in `DEVEL\BLOOD386\TESTS`.
 See the [installation guide](install.md) for the ZIP and ISO downloads.
 
 ## Build and test
@@ -42,7 +43,7 @@ They download 131,328 bytes, check redirects and incomplete responses,
 verify a TLS server's address, reject an unexpected SSH key before password
 authentication, check stdout, stderr and exit code 23, and compare SFTP
 uploads and downloads. The SFTP test also checks a missing file.
-A separate test decodes the executable's code for 386 compatibility.
+A [separate test](../tests/test_programs.py#L41) decodes the executable's code for 386 compatibility.
 Physical 386 hardware remains untested.
 
 ## DOS commands
@@ -58,20 +59,22 @@ NETTEST ne2k ssh 10.0.2.2 2222 tester report
 NETTEST ne2k sftp 10.0.2.2 2222 tester
 ```
 
-* `ne2k` resets and drives an NE2000 at I/O base 300h. Use it only on
+* [`ne2k`](../native/ne2000.c) resets and drives an NE2000 at I/O base 300h. Use it only on
   the configured virtual card with no resident driver controlling it.
   For a loaded Ethernet packet driver at INT 60h, replace `ne2k` with
-  `pkt`. The QEMU test loads `NE2000 0x60 9 0x300` first. Both modes
+  [`pkt`](../native/packet.asm). The QEMU test loads `NE2000 0x60 9 0x300` first. Both modes
   need a DHCP server. QEMU user networking maps 10.0.2.2 to the host.
 * Supply a fresh `NET.RND` with 1,024 bytes from the host OS random
   generator for each invocation. The client consumes and truncates this
   file. Never reuse it or boot a saved disk image with the same seed.
-* `wget` uses plain HTTP. `https` requires a trusted DER certificate in
+* [`wget`](../native/main.blood#L53) uses plain HTTP. [`https`](../native/secure.c)
+  requires a trusted DER certificate in
   `CA.DER`, a matching server identity and a correct UTC clock. The test
   client accepts HTTP/1.x responses with a Content-Length header, follows
   same-server 302 redirects and buffers up to 512 KiB including headers.
   A successful download replaces the destination file.
-* SSH and SFTP read `HOST.SHA` (32 raw SHA-256 bytes over the trusted SSH
+* [SSH](../native/main.blood#L37) and [SFTP](../tests/transfer/sftp.blood#L58)
+  read `HOST.SHA` (32 raw SHA-256 bytes over the trusted SSH
   host public key blob) and `NET.PWD` (the test password with no newline).
   Obtain the pin separately from the test server operator. Supported host
   key types are ECDSA P-256 and RSA with SHA-2 signatures. SSH executes
@@ -86,7 +89,8 @@ NETTEST ne2k sftp 10.0.2.2 2222 tester
 
 `--object` accepts a freestanding, non-PIC i386 ELF relocatable object.
 Repeat it for additional objects. Use Blood's `extern service` and allow
-each imported symbol in the package's `ffi` declaration. The [sample](../tests/ffi/main.blood)
+each imported symbol in the [package's `ffi` declaration](../tests/ffi/package.blood).
+The [sample](../tests/ffi/main.blood)
 passes two byte slices to [C](../tests/ffi/reverse.c) as pointer and length
 pairs. With the same optional dependencies installed, try the following.
 
@@ -110,7 +114,7 @@ The [networking design](https://avwohl.github.io/freedos_micro_python/networking
 and [NE2000 reference](https://github.com/avwohl/freedos_micro_python/blob/dc07dd7f7f95dac079b82e56232bfaa311aa8f22/src/freedos_micro_python/port/pktdrv_uc386dos.c)
 come from the FreeDOS MicroPython port. See its [MIT notice](licenses/MicroPythonPort.txt).
 The [packet driver receiver](../native/packet.asm) queues frames in
-conventional memory. Only the foreground loop calls lwIP and DOS.
+conventional memory. Only the [foreground loop](../native/stack.c) calls lwIP and DOS.
 The client uses libssh2's nonblocking callbacks over lwIP, Mbed TLS
 for HTTPS and SSH cryptography, and the same [HTTP parser](../tests/transfer/http.blood)
 and [SFTP v3 packets](../tests/transfer/sftp.blood) as the relay suite.

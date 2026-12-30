@@ -6,11 +6,11 @@ To [build and run programs on FreeDOS](install.md#compile-on-freedos),
 use `BLOOD.EXE` and the [example sources](programs.md#installed-examples).
 
 [BLOOD.EXE](compiler.txt) contains a single-file [Blood compiler](../compiler/compiler.c).
-It tokenizes source, collects function signatures, checks the supported
-types and service declarations, and emits 386 instructions. Function calls
+It [tokenizes source](../compiler/lexer.h), collects function signatures, checks the supported
+types and service declarations, and [emits 386 instructions](../compiler/emit.h). Function calls
 and branches use relative displacements. Each value occupies eight bytes
 on the stack. A string holds a pointer and byte count. The generated program
-uses [runtime helpers](../compiler/runtime.c) and the same DOS startup
+uses [runtime helpers](../compiler/runtime.c) and the same [DOS startup](../src/blood386/dos.asm)
 and interrupt routines as the host-built examples.
 
 The [bootstrap script](../tools/build_compiler.py) embeds the bound extender,
@@ -23,7 +23,7 @@ programs in FreeDOS and DOSBox.
 
 ## Host cross-compiler build path
 
-1. The driver runs Blood 0.0.28 with `--target wasm32-wasi --emit ir` and SIMD
+1. The [driver](../src/blood386/cli.py) runs Blood 0.0.28 with `--target wasm32-wasi --emit ir` and SIMD
    disabled. This selects 32-bit pointers, checked Blood code and the upstream
    single-threaded runtime. The build stops before WebAssembly code generation.
 2. [The backend](../src/blood386/backend.py) reads the manifest in a fresh
@@ -55,14 +55,14 @@ the linker and uses NASM only for handwritten routines.
 
 | Area | Behavior |
 | --- | --- |
-| Scheduling | One execution thread. The upstream WASI pool runs tasks inline at width one. DOS interrupts are synchronous. The optional packet driver queues frames in real mode. Only the foreground loop enters Blood. |
-| Clocks | `std.sys.Clock` interprets DOS date and time as UTC. Sleep polls the clock on the main thread. Resolution is usually about 55 ms. A backwards clock adjustment looks like midnight. The flat emulator uses synthetic BIOS ticks. |
-| Input and output | DOS handles 0, 1 and 2. Reads and writes use INT 21h functions 3Fh and 40h in chunks of at most 32,767 bytes. Programs choose line endings. DOS displays text in its active code page. |
-| Arguments | The DOS PSP holds up to 127 bytes. Spaces and tabs split arguments outside double quotes. No shell escape expansion. |
-| Files | Use DOS paths and 8.3 names. The file example uses `Fs.open(.Truncate)`, `write_all`, close and `read_text`. The stat adapter supplies type, size and link count. Atomic replacement, permissions, directory traversal and durable sync are outside this implementation. |
+| [Scheduling](../examples/tasks/main.blood) | One execution thread. The upstream WASI pool runs tasks inline at width one. DOS interrupts are synchronous. The optional [packet driver](../native/packet.asm) queues frames in real mode. Only the foreground loop enters Blood. |
+| [Clocks](../examples/clock/main.blood) | `std.sys.Clock` interprets DOS date and time as UTC. Sleep polls the clock on the main thread. Resolution is usually about 55 ms. A backwards clock adjustment looks like midnight. The flat emulator uses synthetic BIOS ticks. |
+| [Input and output](../examples/wc/main.blood) | DOS handles 0, 1 and 2. Reads and writes use INT 21h functions 3Fh and 40h in chunks of at most 32,767 bytes. Programs choose line endings. DOS displays text in its active code page. |
+| [Arguments](../examples/args/main.blood) | The DOS PSP holds up to 127 bytes. Spaces and tabs split arguments outside double quotes. No shell escape expansion. |
+| [Files](../examples/files/main.blood) | Use DOS paths and 8.3 names. The file example uses `Fs.open(.Truncate)`, `write_all`, close and `read_text`. The stat adapter supplies type, size and link count. Atomic replacement, permissions, directory traversal and durable sync are outside this implementation. |
 | Memory | Default reservation of 2 MiB for the heap and 256 KiB for the DOS stack. Blood's allocator can use complete 64 KiB pages up to the reserved end. The stack has no guard page. |
-| Arithmetic | LLVM uses the 386 integer instruction set. NASM provides signed and unsigned 64-bit division and remainder. Floating-point code may require a 387. The tested examples use integer operations. |
-| Failures | Blood reports failures and traps through small diagnostic formatters. An unhandled failure returns 1 and a runtime trap returns 101. |
+| [Arithmetic](../examples/divide/main.blood) | LLVM uses the 386 integer instruction set. NASM provides signed and unsigned 64-bit division and remainder. Floating-point code may require a 387. The tested examples use integer operations. |
+| [Failures](../tests/trap/main.blood) | Blood reports failures and traps through small diagnostic formatters. An unhandled failure returns 1 and a runtime trap returns 101. |
 | Foreign calls | `--object` links freestanding i386 ELF objects for declared Blood FFI symbols. See the [C example](network.md#link-a-c-function). Unresolved imports stop the link. |
 | Networking | [NETTEST](network.md) adds lwIP and an Ethernet driver to one executable. General Blood socket services and OS threads remain unavailable. Target queries still report WASI. |
 
@@ -92,8 +92,9 @@ The emulator normalizes CRLF to LF. Pass data through a pipe or `--stdin`.
 The flat image must fit below the PSP with room for its environment. BSS starts
 at 1 MiB and the top of the heap must fit below 8 MiB.
 
-The tests check instruction selection, ELF relocations, LE headers and
-runtime behavior. They run the flat images in uc386 and call assembly
+The tests check [instruction selection and LE headers](../tests/test_programs.py#L32),
+[ELF relocations](../tests/test_link.py) and [runtime behavior](../tests/test_runtime.py).
+They run the flat images in uc386 and call assembly
 helpers under Unicorn with controlled DOS interrupt responses. CI checks
 100,000 seeded random operand pairs in addition to boundary cases. Each pair
 exercises signed and unsigned quotient and remainder against Python's integer
@@ -106,7 +107,7 @@ checks. Run `python -m pytest -q -rs` to see which ran on your machine.
 * Install DOSBox on PATH or set `DOSBOX` to its executable. Use DOSBox
   Staging on Windows. The tests select a 386 CPU and run bound EXEs.
 * Set `BLOOD_SOURCE` to a checkout of Blood v0.0.28 containing
-  `skills/blood/examples` and `pkg/abi`. The runner wraps the 52 test bodies
+  `skills/blood/examples` and `pkg/abi`. The [runner](../tests/test_upstream.py) wraps the 52 test bodies
   in 16 DOS programs with a completion marker. It runs all 16 in DOSBox
   and 15 in uc386. The CLI example exceeds the flat memory map. This tests
   the examples' assertions, including the kqueue example's protocol parsing.
@@ -115,18 +116,20 @@ checks. Run `python -m pytest -q -rs` to see which ran on your machine.
   the [FreeDOS 1.4 Floppy Edition archive](https://download.freedos.org/1.4/FD14-FloppyEdition.zip).
   The tests boot temporary FAT12 disks in QEMU with a 486 CPU and 16 MiB
   of RAM. They check output files and exit codes after the guest shuts down.
-  The installer test uses a disposable FAT16 hard disk and checks the
-  installed Rogue, Sokoban, Advent, Sudoku and C interop programs.
+  The [installer test](../tests/test_programs.py#L309) uses a disposable FAT16 hard disk
+  and checks the installed [Rogue](../tests/console/main.blood#L27),
+  [Sokoban](../tests/console/main.blood#L74), [Advent](../tests/console/main.blood#L133),
+  [Sudoku](../tests/sudoku/main.blood) and [C interop](../tests/ffi/main.blood) programs.
 
 The [DOS test program list](programs.md#dos-test-programs) links each
 scenario to its Blood source. The [native network tests](network.md)
-exercise HTTP, HTTPS, SSH and SFTP on FreeDOS. The DOSBox tests keep a
+exercise HTTP, HTTPS, SSH and SFTP on FreeDOS. The [DOSBox tests](../tests/test_transfer.py) keep a
 separate host relay. The 386 has no `BSWAP` instruction. The Blood backend
 redirects LLVM byte swaps to assembly helpers. The optional C build replaces
 the same instruction with register exchanges and a rotate. Tests decode the
 final executable and check the instructions against the 386 target.
 
-The binary stream test runs two tasks at width one. The first reads stdin
+The [binary stream test](../tests/streams/main.blood) runs two tasks at width one. The first reads stdin
 and creates a file exclusively. The second checks that another exclusive
 create fails, reads the file and copies it to stdout. Both boot environments
 compare all 131,328 bytes with the input, including NUL and DOS EOF bytes.

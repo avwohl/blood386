@@ -9,9 +9,10 @@ at least 8 MiB of RAM.
 
 Download [**BLOODDOS.ZIP**](https://github.com/avwohl/blood386/releases/download/v0.1.0a3/BLOODDOS.ZIP)
 and extract it to `C:\BLOOD`, keeping the `EXAMPLES` directory. The ZIP
-contains the compiler, a guide and [seven example programs](docs/programs.md#installed-examples).
+contains [`BLOOD.EXE`](docs/port.md#native-freedos-compiler), a [compiler guide](docs/compiler.txt) and
+[seven example programs](docs/programs.md#installed-examples).
 
-At the FreeDOS prompt, compile and run the division example.
+At the FreeDOS prompt, compile and run the [division example](examples/divide/main.blood).
 
 ```bat
 C:
@@ -65,19 +66,27 @@ outside this subset.
 
 The full [BLOOD386.ZIP](https://github.com/avwohl/blood386/releases/download/v0.1.0a3/BLOOD386.ZIP)
 package also includes prebuilt tests.
-Change to `C:\DEVEL\BLOOD386\TESTS` and run `RUNTESTS` for the
-[offline tests](docs/programs.md#dos-test-programs). Network tests need a test server.
+Change to `C:\DEVEL\BLOOD386\TESTS` and run [`RUNTESTS`](tests/replay/RUNTESTS.BAT)
+for the offline tests. See [individual commands and sample inputs](docs/programs.md#dos-test-programs)
+to run one test at a time.
 
-* **Rogue**, **Sokoban** and **Advent** replay short, original game scenarios.
-* **Sudoku** reads, converts and solves puzzles.
-* **wget** (HTTP and HTTPS), **SSH** and **SFTP** run over
-  [native TCP/IP in FreeDOS](docs/network.md) with local test servers.
-* **Streams** and **Trap** check binary I/O and assertion failures.
-* **C interop** checks that a linked C function can read and write Blood byte slices.
+* [Rogue](tests/console/main.blood#L27), [Sokoban](tests/console/main.blood#L74)
+  and [Advent](tests/console/main.blood#L133) replay short, original game scenarios
+  using [recorded moves and commands](tests/replay).
+* [Sudoku](tests/sudoku/main.blood) reads, converts and solves puzzles like
+  [SUDOKU.IN](tests/replay/SUDOKU.IN).
+* [wget](native/main.blood#L53) (HTTP and HTTPS), [SSH](native/main.blood#L37)
+  and [SFTP](tests/transfer/sftp.blood#L58) use
+  [native TCP/IP in FreeDOS](docs/network.md#dos-commands) with local test servers.
+* [Streams](tests/streams/main.blood) and [Trap](tests/trap/main.blood) check binary I/O and assertion failures.
+* [C interop](tests/ffi/main.blood) checks that a [linked C function](tests/ffi/reverse.c)
+  can read and write Blood byte slices.
 
 [Downloads](https://github.com/avwohl/blood386/releases) ·
-[Installation](docs/install.md) · [Run the application tests](TODO.md) ·
-[DOS support and limits](docs/port.md) · [Build a release](docs/release.md)
+[Installation](docs/install.md) · [Examples and test programs](docs/programs.md) ·
+[Run the application tests](TODO.md) ·
+[Compiler source](compiler/compiler.c) · [DOS support and limits](docs/port.md) ·
+[Build a release](docs/release.md)
 
 Blood386 is [MIT licensed](LICENSE). This product uses DOS/32 Advanced DOS Extender technology.
 See [third-party notices](docs/port.md#distribution).
