@@ -64,7 +64,7 @@ def test_release(release):
         assert listing == [path.replace("/", "\\") for path in package.namelist()]
         source = (release / f"blood386-{version}.tar.gz").read_bytes()
         assert package.read("SOURCE/BLOOD386/B386.TGZ") == source
-        expected = {f"DEVEL/BLOOD386/{name}.EXE" for name in EXAMPLES}
+        expected = {f"DEVEL/BLOOD386/{name}.EXE" for name in EXAMPLES | {"BLOOD"}}
         expected.update(f"{TEST_DIR}{name}.EXE" for name in TESTS)
         assert {p for p in package.namelist() if p.endswith(".EXE")} == expected
         for exe in expected:
@@ -75,6 +75,18 @@ def test_release(release):
                 == Path(os.environ["BLOOD386_NETWORK"]).read_bytes()
             )
         root = Path(__file__).resolve().parents[1]
+        for name in EXAMPLES:
+            text = (root / "examples" / name.lower() / "main.blood").read_text(encoding="utf-8")
+            assert (
+                package.read(f"DEVEL/BLOOD386/EXAMPLES/{name}.BLD")
+                == text.replace("\n", "\r\n").encode()
+            )
+        assert b"BLOOD DEMO.BLD" in package.read("DEVEL/BLOOD386/COMPILER.TXT")
+        with zipfile.ZipFile(release / "BLOODDOS.ZIP") as portable:
+            for name in ["BLOOD.EXE", "COMPILER.TXT", *(f"EXAMPLES/{n}.BLD" for n in EXAMPLES)]:
+                assert portable.read(name) == package.read("DEVEL/BLOOD386/" + name)
+            for name in ("LICENSE.TXT", "DOS32A.TXT"):
+                assert portable.read(name) == package.read("DOC/BLOOD386/" + name)
         guide = (root / "docs/dos-tests.txt").read_text(encoding="ascii")
         assert package.read(TEST_DIR + "README.TXT") == media["TESTS.TXT"]
         assert media["TESTS.TXT"] == guide.replace("\n", "\r\n").encode("ascii")
@@ -93,6 +105,10 @@ def test_release(release):
             assert b"RUNTESTS" in text and b"Sudoku" in text
         with tarfile.open(fileobj=BytesIO(source)) as src:
             for name in (
+                "compiler/compiler.c",
+                "compiler/runtime.c",
+                "tools/build_compiler.py",
+                "docs/compiler.txt",
                 "docs/dos-tests.txt",
                 "docs/network.md",
                 "native/main.blood",
@@ -166,6 +182,9 @@ def test_install(release, mode, dosbox, tmp_path):
             r"if not exist C:\FREEDOS\PACKAGES\BLOOD386.LST goto fail",
             r"if not exist C:\FREEDOS\DOC\BLOOD386\LICENSE.TXT goto fail",
             r"set PATH=C:\DEVEL\BLOOD386;%PATH%",
+            r"blood C:\DEVEL\BLOOD386\EXAMPLES\HELLO.BLD -o DEMO.EXE",
+            "if errorlevel 1 goto fail",
+            "demo > DEMO.OUT",
             "hello > HELLO.OUT",
             'args hi "two words" > ARGS.OUT',
             "wc < HELLO.OUT > WC.OUT",
@@ -183,6 +202,7 @@ def test_install(release, mode, dosbox, tmp_path):
             "fdinst remove BLOOD386",
             "if errorlevel 1 goto fail",
             r"if exist C:\DEVEL\BLOOD386\HELLO.EXE goto fail",
+            r"if exist C:\DEVEL\BLOOD386\BLOOD.EXE goto fail",
             *[rf"if exist C:\DEVEL\BLOOD386\TESTS\{name}.EXE goto fail" for name in sorted(TESTS)],
             r"if exist C:\FREEDOS\PACKAGES\BLOOD386.LST goto fail",
             "echo success > PASS.TXT",
@@ -198,6 +218,7 @@ def test_install(release, mode, dosbox, tmp_path):
     for text in (b"escaped", b"delivered", b"Beacon. The bay glows.", b"Dos386"):
         assert text in transcript
     hello = b"Hello from Blood on a 386!\r\n"
+    assert files["DEMO.OUT"].read_bytes() == hello
     assert files["HELLO.OUT"].read_bytes() == hello
     assert files["ARGS.OUT"].read_bytes() == b"[hi]\r\n[two words]\r\n"
     assert files["WC.OUT"].read_bytes() == f"1 lines, {len(hello)} bytes\r\n".encode()

@@ -1,4 +1,4 @@
-; Launch NETTEST with the current command tail and capture stderr separately.
+; Launch a DOS executable with the current command tail and capture stderr.
 ; FreeCOM does not provide portable 2> redirection.
 bits 16
 org 100h
@@ -35,7 +35,10 @@ fail:
     mov ax, 4cfeh
     int 21h
 params dw 0, 80h, 0, 5ch, 0, 6ch, 0
-exe db 'NETTEST.EXE', 0
+%ifndef PROGRAM
+%define PROGRAM 'NETTEST.EXE'
+%endif
+exe db PROGRAM, 0
 error_file db 'ERR.TXT', 0
 times 512 db 0
 top:

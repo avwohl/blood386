@@ -2,19 +2,23 @@
 
 ## Installed examples
 
-The [FreeDOS add-on](install.md) contains these seven examples. Run the
-commands in the installed `BLOOD386` directory. Each name links to the
-Blood source used to build the executable.
+Both [FreeDOS packages](install.md#compile-on-freedos) include seven editable
+`.BLD` files. At the FreeDOS prompt, start in the directory containing
+`BLOOD.EXE` and run `CD EXAMPLES`. The commands below put your new EXEs in
+`EXAMPLES`, separate from the full package's prebuilt programs.
 
-| Program | DOS command | What to expect |
-| --- | --- | --- |
-| [Hello](../examples/hello/main.blood) | `HELLO` | `Hello from Blood on a 386!` |
-| [Arguments](../examples/args/main.blood) | `ARGS hi "two words"` | Two lines, `[hi]` and `[two words]` |
-| [Line count](../examples/wc/main.blood) | `WC < README.TXT` | Number of line feeds and bytes in the file |
-| [Division](../examples/divide/main.blood) | `DIVIDE -90000000003 7` | `-12857142857 remainder -4`, using signed 64-bit arithmetic |
-| [Tasks](../examples/tasks/main.blood) | `TASKS` | Two task messages followed by `width=1 sum=25` |
-| [Clock](../examples/clock/main.blood) | `CLOCK` | `DOS clock ticked` after a short sleep |
-| [File I/O](../examples/files/main.blood) | `FILES` | **Creates or replaces `DEMO.TXT`** in the current directory and reads it back |
+| Source | Compile on FreeDOS | Run on FreeDOS | What to expect |
+| --- | --- | --- | --- |
+| [HELLO.BLD](../examples/hello/main.blood) | `..\BLOOD HELLO.BLD` | `HELLO` | `Hello from Blood on a 386!` |
+| [ARGS.BLD](../examples/args/main.blood) | `..\BLOOD ARGS.BLD` | `ARGS hi "two words"` | Two lines, `[hi]` and `[two words]` |
+| [WC.BLD](../examples/wc/main.blood) | `..\BLOOD WC.BLD` | `WC < ..\COMPILER.TXT` | Line feeds and bytes in the compiler guide |
+| [DIVIDE.BLD](../examples/divide/main.blood) | `..\BLOOD DIVIDE.BLD` | `DIVIDE -90000000003 7` | `-12857142857 remainder -4` |
+| [TASKS.BLD](../examples/tasks/main.blood) | `..\BLOOD TASKS.BLD` | `TASKS` | Two task messages followed by `width=1 sum=25` |
+| [CLOCK.BLD](../examples/clock/main.blood) | `..\BLOOD CLOCK.BLD` | `CLOCK` | `DOS clock ticked` after a short sleep |
+| [FILES.BLD](../examples/files/main.blood) | `..\BLOOD FILES.BLD` | `FILES` | **Creates or replaces `DEMO.TXT`** in the current directory and reads it back |
+
+To change an example, run `EDIT HELLO.BLD`, save your edits and repeat
+the two commands in its row. Run `CD ..` to return to the compiler directory.
 
 Without a mouse driver, DOS/32A may put warning 9004 in redirected output.
 Run `SET DOS32A=/NOWARN:9004` in that DOS session to suppress that warning.
@@ -25,7 +29,7 @@ to make progress can deadlock. See the [port notes](port.md) for other limits.
 
 ## DOS test programs
 
-The 0.1.0a2 ZIP and ISO install seven more executables under
+The full `BLOOD386.ZIP` package and ISO install seven more executables under
 `C:\DEVEL\BLOOD386\TESTS`. Change to that directory and run `RUNTESTS`
 for the offline scenarios or try individual commands below. Rogue,
 Sokoban and Advent use short scenarios with original maps and text.
@@ -72,7 +76,7 @@ DOSBox and [FreeDOS 1.4 in QEMU](port.md#build-and-test).
 ## Other tests
 
 * [The upstream example tests](../tests/test_upstream.py) exercise 52 cases
-  from [Blood 0.0.25](https://github.com/anomalyco/blood/tree/v0.0.25/skills/blood/examples)
+  from [Blood 0.0.28](https://github.com/anomalyco/blood/tree/v0.0.28/skills/blood/examples)
   in 16 DOSBox executables. They cover byte buffers, integer operations,
   command-line parsing, error handling, in-memory files and more. The kqueue
   cases exercise the protocol parser. The native network suite tests the

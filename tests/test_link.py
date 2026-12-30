@@ -71,6 +71,14 @@ def test_relative_calls_absolute_data_and_bss(sample):
     assert dos_emu.run(raw).stdout == "YES"
 
 
+def test_odd_section_padding(tmp_path):
+    first = obj(tmp_path, "first", "section .text\nret\nsection .data\ndb 1\n")
+    second = obj(tmp_path, "second", "section .text align=16\nret\nsection .data align=16\ndb 2\n")
+    image = link([first, second], 0)
+    assert image.text == b"\xc3" + b"\x90" * 15 + b"\xc3"
+    assert image.data == b"\x01" + bytes(15) + b"\x02"
+
+
 @pytest.fixture
 def negative_addend(tmp_path):
     code = obj(

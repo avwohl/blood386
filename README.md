@@ -1,38 +1,71 @@
 # Blood386
 
-[Blood](https://github.com/anomalyco/blood) is a general-purpose language
-with compile-time ownership checks. Blood386 is an experimental cross-compiler
-that turns Blood packages into standalone 32-bit DOS programs for a 386 or
-later. **Build on a modern computer. Run the resulting EXE on DOS.**
+**Blood386 is a [Blood](https://github.com/anomalyco/blood) compiler that
+runs on FreeDOS.** At the DOS prompt, `BLOOD.EXE` compiles a `.BLD` source
+file into a standalone 32-bit DOS executable. Use a 386 or later with
+at least 8 MiB of RAM.
 
-## Try it on FreeDOS
+## Get started on FreeDOS
 
-Download [BLOOD386.ZIP](https://github.com/avwohl/blood386/releases/download/v0.1.0a2/BLOOD386.ZIP)
-for the examples and tests. Leave the ZIP intact and run these commands
-from its directory.
+Download [**BLOODDOS.ZIP**](https://github.com/avwohl/blood386/releases/download/v0.1.0a3/BLOODDOS.ZIP)
+and extract it to `C:\BLOOD`, keeping the `EXAMPLES` directory. The ZIP
+contains the compiler, a guide and [seven example programs](docs/programs.md#installed-examples).
+
+At the FreeDOS prompt, compile and run the division example.
 
 ```bat
-FDINST INSTALL BLOOD386.ZIP
-C:\DEVEL\BLOOD386\HELLO
+C:
+CD \BLOOD
+BLOOD EXAMPLES\DIVIDE.BLD -o CALC.EXE
+CALC 17 5
 ```
 
-The add-on includes [seven examples](docs/programs.md) — `HELLO`, `ARGS`,
-`WC`, `DIVIDE`, `TASKS`, `CLOCK` and `FILES`. Prefer a menu?
-[Install with FDIMPLES from the ISO or a directory](docs/install.md#install-with-fdimples).
+You should see `3 remainder 2`. If you [installed the full FreeDOS package](docs/install.md#install-the-package-directly),
+use `CD \DEVEL\BLOOD386` in place of `CD \BLOOD`.
 
 ## Compile your own program
 
-With Python 3.11+, NASM and [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25)
-on your PATH, run these commands from the extracted source tree.
+In the directory containing `BLOOD.EXE`, open a new source file with
+the FreeDOS editor.
 
-```sh
-python -m pip install .
-blood386 build examples/hello -o HELLO.EXE
+```bat
+EDIT DEMO.BLD
 ```
+
+Type this program, then save and exit the editor.
+
+```text
+namespace demo
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("Hello from FreeDOS!\r\n")?
+}
+```
+
+Back at the **FreeDOS prompt**, compile `DEMO.BLD` and run the resulting
+`DEMO.EXE`.
+
+```bat
+BLOOD DEMO.BLD
+DEMO.EXE
+```
+
+The program prints `Hello from FreeDOS!`. After each edit, run
+`BLOOD DEMO.BLD` again. If the compiler reports a source error, fix it
+before running the program. The previous EXE stays in place until the
+source compiles successfully.
+
+You can copy `DEMO.EXE` to another DOS computer and run it on its own.
+See [COMPILER.TXT](docs/compiler.txt) for the supported subset of Blood
+0.0.28. It includes functions, integer arithmetic, strings, loops and
+file I/O. The upstream ownership checker and full standard library are
+outside this subset.
 
 ## DOS test programs
 
-In 0.1.0a2, change to `C:\DEVEL\BLOOD386\TESTS` and run `RUNTESTS` for the
+The full [BLOOD386.ZIP](https://github.com/avwohl/blood386/releases/download/v0.1.0a3/BLOOD386.ZIP)
+package also includes prebuilt tests.
+Change to `C:\DEVEL\BLOOD386\TESTS` and run `RUNTESTS` for the
 [offline tests](docs/programs.md#dos-test-programs). Network tests need a test server.
 
 * **Rogue**, **Sokoban** and **Advent** replay short, original game scenarios.

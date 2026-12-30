@@ -1,0 +1,99 @@
+Blood386 - compiling on FreeDOS
+================================
+
+BLOOD.EXE is a standalone compiler for a subset of Blood 0.0.28.
+It runs on a 386 or later with extended memory. Use a writable directory
+and at least 8 MiB of RAM. BLOOD.EXE contains everything needed to compile
+a program at the FreeDOS prompt.
+
+At the FreeDOS prompt, change to the directory containing BLOOD.EXE.
+Use the directory where you unpacked BLOODDOS.ZIP or, for the full
+package, C:\DEVEL\BLOOD386 by default. Keep the EXAMPLES subdirectory.
+
+    COPY EXAMPLES\HELLO.BLD DEMO.BLD
+    BLOOD DEMO.BLD
+    DEMO.EXE
+
+The output should be "Hello from Blood on a 386!". Run EDIT DEMO.BLD,
+change the greeting, save as plain text, then run BLOOD DEMO.BLD and
+DEMO.EXE again. Use .BLD for Blood source on an 8.3 filesystem.
+
+A second example takes two command line arguments.
+
+    BLOOD EXAMPLES\DIVIDE.BLD -o CALC.EXE
+    CALC 17 5
+
+It prints "3 remainder 2". The seven .BLD files in EXAMPLES are editable
+copies of the repository's examples. The application tests under TESTS
+use additional features of the separate host toolchain.
+
+Command line
+------------
+
+    BLOOD source.BLD [-o program.EXE]
+
+The default output is SOURCE.EXE in the current directory. A successful
+build replaces an existing output file. A source error reports a line
+number and leaves any previous EXE in place. Check ERRORLEVEL before
+running the output in a batch file. A successful build returns 0, a
+compile or file error returns 1 and incorrect usage returns 2.
+
+Each output is a standalone 32-bit DOS executable with a bound DOS/32A
+extender. You can run it without BLOOD.EXE. With no mouse driver, use
+SET DOS32A=/NOWARN:9004 to keep warning 9004 out of redirected output.
+
+Write a program from scratch
+----------------------------
+
+Run EDIT SUMS.BLD in the same directory. Enter this program, save the
+file as plain text and exit the editor.
+
+    namespace sums
+
+    priv fn square(n: u64) -> u64 { n * n }
+
+    pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+        let total: u64 = 0
+        for i in 1..5u64 { total += square(i) }
+        std.sys.Stdio.write_out("Sum of squares: $total\r\n")?
+    }
+
+Compile and run it at the FreeDOS prompt.
+
+    BLOOD SUMS.BLD
+    SUMS.EXE
+
+The program prints "Sum of squares: 30". The range 1..5u64 includes
+1 through 4. Each program uses one namespace and a public main function
+with no arguments. If main returns u8, DOS receives it as the exit code.
+
+Supported features include typed helper functions, recursion, local let
+bindings, assignments, if/else, while, loop, break, continue, half-open for
+ranges, return and assert. Use bool, str, and signed or unsigned 8, 16, 32
+or 64 bit integers.
+Unsuffixed integers default to i64 where there is no type context.
+Strings support $name and ${expression} interpolation, \r, \n, \t and \\.
+
+See the examples for the available services. ARGS uses std.os.args().
+DIVIDE parses decimal numbers with a fallback. WC reads stdin into Bytes.
+FILES demonstrates open, write_all, deferred close and read_text. CLOCK
+reads time and sleeps. TASKS uses a single worker and runs the two
+branches of all in order.
+
+Limits
+------
+
+This compiler implements its own parser, type checks and 386 code generator.
+It has no upstream ownership checker, multi-file packages, general standard
+library, generics, structs, enums, floating point or general task scheduler.
+Only the service calls and failure handling described above are implemented.
+The compiler skips test blocks. I/O errors terminate the program and strings
+are byte sequences without UTF-8 validation. Use DOS paths and CRLF output.
+
+The source limit is 64 KiB. The generated code and literals share 128 KiB.
+A program has a 256 KiB stack and 2 MiB of storage for strings and input.
+That storage is reclaimed on exit. Long loops building strings can exhaust
+it. A runtime trap exits with code 101.
+
+This product uses DOS/32 Advanced DOS Extender technology.
+For redistribution include DOS32A.TXT from this ZIP or DOC\BLOOD386.

@@ -3,13 +3,13 @@
 `NETTEST.EXE` is an experimental DOS test client. It runs Ethernet, DHCP,
 IPv4, TCP, TLS and SSH in the guest. The host runs local test servers.
 The [DOSBox relay tests](../tests/test_transfer.py) remain useful on machines
-without a virtual network card. The 0.1.0a2 installer includes both
+without a virtual network card. The full FreeDOS package includes both
 `NETTEST.EXE` and the relay client `TRANSFER.EXE` in `DEVEL\BLOOD386\TESTS`.
 See the [installation guide](install.md) for the ZIP and ISO downloads.
 
 ## Build and test
 
-Use a current source checkout, the [host toolchain](install.md#install-the-compiler-on-a-modern-computer),
+Use a current source checkout, the [host toolchain](host.md#install-the-compiler-on-a-modern-computer),
 Python 3.12, QEMU for i386 and mtools. The first build downloads checksum-pinned
 library source archives to `build/native`. The optional Zig package supplies
 Clang and LLD. Skip this build step for manual use of the installed executable.
@@ -114,6 +114,13 @@ conventional memory. Only the foreground loop calls lwIP and DOS.
 The client uses libssh2's nonblocking callbacks over lwIP, Mbed TLS
 for HTTPS and SSH cryptography, and the same [HTTP parser](../tests/transfer/http.blood)
 and [SFTP v3 packets](../tests/transfer/sftp.blood) as the relay suite.
+
+[Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28)
+adds AWS-LC backends for cryptography and TLS. Its prebuilt archives
+cover 64-bit targets only. The DOS client needs i386 code, and SSH
+still requires session negotiation, authentication and channels.
+The client uses libssh2 for those operations and sends the Blood
+SFTP packets through an SSH subsystem channel.
 
 The separate native build fetches [lwIP 2.2.1](https://github.com/lwip-tcpip/lwip/blob/STABLE-2_2_1_RELEASE/COPYING),
 [libssh2 1.11.1](https://github.com/libssh2/libssh2/blob/libssh2-1.11.1/COPYING)

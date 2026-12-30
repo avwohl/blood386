@@ -3,6 +3,7 @@ recursive-include examples *.blood
 recursive-include tests *.blood *.py *.asm *.c
 include tests/replay/*.IN tests/replay/RUNTESTS.BAT
 recursive-include native *.blood *.c *.h *.asm
+recursive-include compiler *.c *.h
 include .github/workflows/test.yml
 include TODO.md
-include blood386.cmd tools/release.py tools/build_net.py
+include blood386.cmd tools/release.py tools/build_net.py tools/build_compiler.py

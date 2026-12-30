@@ -1,4 +1,4 @@
-"""Compile the test bodies shipped in Blood 0.0.25's language examples."""
+"""Compile the test bodies shipped in the pinned Blood release's language examples."""
 
 import os
 import re
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from uc386 import dos_emu
 
-from blood386.cli import assemble, frontend
+from blood386.cli import BLOOD_VERSION, assemble, frontend
 from blood386.link import flat_image, link, write_exe
 
 # Pin the case counts. A change to upstream test syntax must not silently
@@ -62,7 +62,7 @@ def prepare(reference, folder, example):
 def test_upstream(example, tmp_path, dosbox):
     source = os.environ.get("BLOOD_SOURCE")
     if not source:
-        pytest.skip("set BLOOD_SOURCE to a Blood v0.0.25 source checkout")
+        pytest.skip(f"set BLOOD_SOURCE to a Blood v{BLOOD_VERSION} source checkout")
     package = tmp_path / "pkg"
     package.mkdir()
     prepare(Path(source), package, example)

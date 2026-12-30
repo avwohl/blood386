@@ -1,10 +1,12 @@
 # DOS application tests
 
-On DOS, the 0.1.0a2 package installs [the tests](docs/programs.md#dos-test-programs)
+For [compiling programs on FreeDOS](docs/install.md#compile-on-freedos),
+start with the [seven editable examples](docs/programs.md#installed-examples).
+The full FreeDOS package installs [the tests](docs/programs.md#dos-test-programs)
 under `DEVEL\BLOOD386\TESTS`. Run `RUNTESTS` there for the offline examples.
 Use the [network setup](docs/network.md) for the transfer tests.
 
-Run these tests from a checkout with the [host toolchain](docs/install.md#install-the-compiler-on-a-modern-computer)
+Run these tests from a checkout with the [host toolchain](docs/host.md#install-the-compiler-on-a-modern-computer)
 and DOSBox on PATH. On Windows set `DOSBOX` to the DOSBox Staging executable.
 
 ```sh
@@ -63,9 +65,9 @@ The native client and the relay client use the same Blood HTTP and SFTP code.
 ## Sources
 
 The application fixtures are original [MIT-licensed](LICENSE) Blood386 code.
-The search of [Blood v0.0.25](https://github.com/anomalyco/blood/tree/427981f4d5a53da52eaa1f70b75170bd23c2de46)
+The search of [Blood v0.0.28](https://github.com/anomalyco/blood/tree/c3b7430d145ebedb7248e0b92a86780d14c8c211)
 found no matching applications. Its [MIT-licensed](docs/licenses/Blood.txt)
-[HTTP client](https://github.com/anomalyco/blood/blob/427981f4d5a53da52eaa1f70b75170bd23c2de46/pkg/http/client/live.blood)
+[HTTP client](https://github.com/anomalyco/blood/blob/c3b7430d145ebedb7248e0b92a86780d14c8c211/pkg/http/client/live.blood)
 needs network and polling services unavailable on DOS. Sudoku uses the
-[standard percent codec](https://github.com/anomalyco/blood/blob/427981f4d5a53da52eaa1f70b75170bd23c2de46/std/enc/percent.blood)
+[standard percent codec](https://github.com/anomalyco/blood/blob/c3b7430d145ebedb7248e0b92a86780d14c8c211/std/enc/percent.blood)
 from that same revision.

@@ -148,7 +148,7 @@ swap_eax:
     xchg al, ah
     ret
 
-; Blood 0.0.25 passes one iovec { pointer, length } to each fd operation.
+; The Blood WASI runtime passes one iovec { pointer, length } per operation.
 ; A short transfer is legal. Never issue a zero-byte DOS write (truncate).
 __wasi_fd_read:
     mov ah, 3fh
@@ -273,7 +273,7 @@ divide:
     pop ebp
     ret
 
-; File descriptors are DOS handles. Flags match Blood 0.0.25's WASI
+; File descriptors are DOS handles. Flags match the Blood runtime's WASI
 ; constants. No child processes inherit handles in this runtime.
 global open, close, fstat
 extern __errno_location

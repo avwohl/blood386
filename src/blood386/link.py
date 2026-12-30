@@ -48,7 +48,10 @@ def link(objects: list[bytes], heap_bytes: int) -> upyle.LinkedImage:
             elif section["sh_type"] == "SHT_PROGBITS":
                 group = TEXT if flags & SH_FLAGS.SHF_EXECINSTR else DATA
                 buf = buffers[group]
-                buf.extend(bytes(-len(buf) % boundary))
+                # A single zero byte can consume the next opcode as ModR/M.
+                # Use one-byte 386 NOPs across executable section boundaries.
+                fill = b"\x90" if group == TEXT else b"\0"
+                buf.extend(fill * (-len(buf) % boundary))
                 sections[i, j] = group, len(buf)
                 buf.extend(section.data())
             else:

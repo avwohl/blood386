@@ -1,6 +1,9 @@
 # Build and check a release
 
-Use a clean source tree and the [host requirements](install.md#install-the-compiler-on-a-modern-computer).
+These are host instructions for maintainers. To compile your own Blood
+program at the DOS prompt, follow [Compile on FreeDOS](install.md#compile-on-freedos).
+
+Use a clean source tree and the [host requirements](host.md#install-the-compiler-on-a-modern-computer).
 Activate a fresh Python environment, then run
 
 ```sh
@@ -8,7 +11,8 @@ python -m pip install -e ".[media,test,network]"
 python tools/release.py --iso
 ```
 
-The script builds a source archive and Python wheel, compiles the seven
+The script builds the [native FreeDOS compiler](compiler.txt), a source
+archive and Python wheel, compiles the seven
 examples and seven [test executables](programs.md#dos-test-programs), and
 writes `dist/release`. The first build fetches the checksum-pinned
 [network libraries](network.md#implementation-and-sources). The network
@@ -16,8 +20,11 @@ extra provides Zig's i386 C compiler and linker. Use `--out DIR` to select a fre
 output directory. Omit `--iso` for a ZIP-only DOS release. Upload only
 the files named in the new `SHA256SUMS` and the checksum file itself.
 
+* `BLOODDOS.ZIP` is a portable compiler kit. Extract it into a writable
+  DOS directory to use `BLOOD.EXE`, `COMPILER.TXT` and the example sources.
 * `BLOOD386.ZIP` follows the [FreeDOS package format](https://help.freedos.org/docs/info/package.html).
-  It includes the LSM, executables, text instructions, license notices
+  It includes the LSM, `BLOOD.EXE`, seven `EXAMPLES\*.BLD` sources,
+  `COMPILER.TXT`, prebuilt programs, license notices
   and the complete host source distribution renamed to `B386.TGZ`. The
   `DEVEL\BLOOD386\TESTS` directory includes `RUNTESTS.BAT` and sample
   inputs. Test servers, credentials and random seeds stay off the media.

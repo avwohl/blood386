@@ -13,7 +13,7 @@ from elftools.common.exceptions import ELFError
 from .backend import compile_ir
 from .link import flat_image, link, write_exe
 
-BLOOD_VERSION = "0.0.25"
+BLOOD_VERSION = "0.0.28"
 
 
 def require_tool(name: str) -> str:

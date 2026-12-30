@@ -1,8 +1,29 @@
 # Port notes
 
-## Build path
+## Native FreeDOS compiler
 
-1. The driver runs Blood 0.0.25 with `--target wasm32-wasi --emit ir` and SIMD
+To [build and run programs on FreeDOS](install.md#compile-on-freedos),
+use `BLOOD.EXE` and the [example sources](programs.md#installed-examples).
+
+[BLOOD.EXE](compiler.txt) contains a single-file [Blood compiler](../compiler/compiler.c).
+It tokenizes source, collects function signatures, checks the supported
+types and service declarations, and emits 386 instructions. Function calls
+and branches use relative displacements. Each value occupies eight bytes
+on the stack. A string holds a pointer and byte count. The generated program
+uses [runtime helpers](../compiler/runtime.c) and the same DOS startup
+and interrupt routines as the host-built examples.
+
+The [bootstrap script](../tools/build_compiler.py) embeds the bound extender,
+runtime and LE page tables in the compiler. At the DOS prompt, the compiler
+selects a layout that fits the generated code, sets the module name and
+writes the executable. All compiler input comes from the DOS filesystem.
+The [boot tests](../tests/test_compiler.py) start with text files and the
+compiler, create a new source file in the guest, and run the resulting
+programs in FreeDOS and DOSBox.
+
+## Host cross-compiler build path
+
+1. The driver runs Blood 0.0.28 with `--target wasm32-wasi --emit ir` and SIMD
    disabled. This selects 32-bit pointers, checked Blood code and the upstream
    single-threaded runtime. The build stops before WebAssembly code generation.
 2. [The backend](../src/blood386/backend.py) reads the manifest in a fresh
@@ -52,6 +73,9 @@ or standard library conformance. Physical 386 hardware remains untested.
 
 ## Build and test
 
+Run these cross-compiler development commands on a modern computer.
+For DOS commands, see [Compile on FreeDOS](install.md#compile-on-freedos).
+
 ```sh
 python -m pip install -e ".[test]"
 blood386 build examples/tasks -o build/TASKS.EXE --flat build/tasks.bin --asm build/tasks.s
@@ -81,7 +105,7 @@ checks. Run `python -m pytest -q -rs` to see which ran on your machine.
 
 * Install DOSBox on PATH or set `DOSBOX` to its executable. Use DOSBox
   Staging on Windows. The tests select a 386 CPU and run bound EXEs.
-* Set `BLOOD_SOURCE` to a checkout of Blood v0.0.25 containing
+* Set `BLOOD_SOURCE` to a checkout of Blood v0.0.28 containing
   `skills/blood/examples` and `pkg/abi`. The runner wraps the 52 test bodies
   in 16 DOS programs with a completion marker. It runs all 16 in DOSBox
   and 15 in uc386. The CLI example exceeds the flat memory map. This tests
@@ -115,7 +139,7 @@ followed by create.
 
 The [MIT license](../LICENSE) covers the Blood386 code and examples.
 The injected Blood runtime comes from the installed
-[Blood release](https://github.com/anomalyco/blood/releases/tag/v0.0.25).
+[Blood release](https://github.com/anomalyco/blood/releases/tag/v0.0.28).
 Keep its [MIT notice](licenses/Blood.txt) and applicable upstream
 [third-party notices](licenses/Notices.txt), including the
 [Unicode license](licenses/Unicode.txt), with distributions. The bound

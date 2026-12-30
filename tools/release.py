@@ -21,7 +21,7 @@ URL = PROJECT["urls"]["Repository"]
 EXAMPLES = ("hello", "args", "wc", "divide", "tasks", "clock", "files")
 TESTS = ("console", "sudoku", "streams", "trap", "transfer")
 TEST_DIR = "DEVEL/BLOOD386/TESTS/"
-DESCRIPTION = "Blood386 examples and DOS tests"
+DESCRIPTION = "Blood subset compiler for FreeDOS, examples and tests"
 
 
 def dos_text(text: str) -> bytes:
@@ -39,9 +39,22 @@ def archive(files: dict[str, bytes], date: datetime) -> bytes:
     return stream.getvalue()
 
 
+def compiler_files(exe: bytes) -> dict[str, bytes]:
+    files = {
+        "BLOOD.EXE": exe,
+        "COMPILER.TXT": dos_text((ROOT / "docs/compiler.txt").read_text(encoding="ascii")),
+    }
+    for name in EXAMPLES:
+        path = ROOT / "examples" / name / "main.blood"
+        files[f"EXAMPLES/{name.upper()}.BLD"] = dos_text(path.read_text(encoding="utf-8"))
+    return files
+
+
 def build_programs(work: Path) -> dict[str, bytes]:
+    import build_compiler
     import build_net
 
+    build_compiler.build(work / "BLOOD.EXE")
     build_net.build()
     obj = work / "reverse.o"
     subprocess.run(
@@ -76,6 +89,8 @@ def build_programs(work: Path) -> dict[str, bytes]:
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         files = dict(pool.map(compile_program, (*EXAMPLES, *TESTS, "probe")))
+    for name, data in compiler_files((work / "BLOOD.EXE").read_bytes()).items():
+        files["DEVEL/BLOOD386/" + name] = data
     files[TEST_DIR + "NETTEST.EXE"] = (build_net.BUILD / "NETTEST.EXE").read_bytes()
     # Ship the notices for the exact library sources used to link NETTEST.
     for dep, name in zip(build_net.DEPS, ("LWIP", "LIBSSH2", "MBEDTLS"), strict=True):
@@ -91,9 +106,9 @@ Title:          Blood386
 Version:        {VERSION}
 Entered-Date:   {date.date()}
 Description:    {DESCRIPTION}
-Summary:        Seven examples plus console, Sudoku, networking and runtime
-                tests. Build new programs on a modern computer.
-Keywords:       Blood, examples, tests, 386, development
+Summary:        Compile single-file Blood programs on FreeDOS. Includes
+                seven editable examples and DOS application tests.
+Keywords:       Blood, compiler, examples, tests, 386, development
 Author:         Aaron Wohl
 Primary-Site:   {URL}
 Platforms:      DOS, 386 or later, 16 MiB RAM recommended
@@ -111,6 +126,16 @@ End
     files["DEVEL/BLOOD386/README.TXT"] = dos_text(
         f"""Blood386 {VERSION} - {DESCRIPTION}
 {URL}
+
+Compile and run a program here at the FreeDOS prompt.
+
+COPY EXAMPLES\\HELLO.BLD DEMO.BLD
+BLOOD DEMO.BLD
+DEMO.EXE
+
+You should see "Hello from Blood on a 386!". Use EDIT DEMO.BLD to change
+the greeting, save and exit. Run BLOOD DEMO.BLD and then DEMO.EXE again.
+See COMPILER.TXT for a complete program you can write from scratch.
 
 Run these commands here. FILES replaces DEMO.TXT in the current directory.
 If DOS/32A warns about a missing mouse, use SET DOS32A=/NOWARN:9004
@@ -130,9 +155,8 @@ RUNTESTS
 Read README.TXT in TESTS for individual commands, HTTP, HTTPS, SSH and SFTP.
 
 TASKS runs on one thread. CLOCK treats DOS time as UTC.
-Build on a modern computer with Python 3.11+, NASM and Blood 0.0.25.
-Extract SOURCE\\BLOOD386\\B386.TGZ from the original ZIP for the compiler,
-example sources and build instructions. DOS needs only the EXE files.
+The original ZIP includes source for both the DOS compiler and the
+optional host cross-compiler in SOURCE\\BLOOD386\\B386.TGZ.
 
 This product uses DOS/32 Advanced DOS Extender technology.
 See DOC\\BLOOD386 for license terms and third-party notices.
@@ -167,10 +191,15 @@ Space. Tab to OK and press Enter. Or install directly with
 
 FDINST INSTALL D:\\PACKAGES\\DEVEL\\BLOOD386.ZIP
 
-With the default FreeDOS configuration, try
-C:\\DEVEL\\BLOOD386\\HELLO
+With the default FreeDOS configuration, compile an example on DOS
 C:
-CD \\DEVEL\\BLOOD386\\TESTS
+CD \\DEVEL\\BLOOD386
+BLOOD EXAMPLES\\HELLO.BLD -o DEMO.EXE
+DEMO.EXE
+
+Expect "Hello from Blood on a 386!". To run the prebuilt tests, type
+
+CD TESTS
 RUNTESTS
 
 See TESTS.TXT on this disk for Rogue, Sokoban, Advent, Sudoku,
@@ -178,8 +207,8 @@ HTTP, HTTPS, SSH, SFTP and the runtime tests. To remove the package,
 leave the installation directory and use
 FDINST REMOVE BLOOD386
 
-The compiler runs on a modern computer. Its source and examples are
-inside the package ZIP in SOURCE\\BLOOD386\\B386.TGZ.
+See COMPILER.TXT in the installed BLOOD386 directory for the supported
+Blood subset. The package ZIP includes source in SOURCE\\BLOOD386\\B386.TGZ.
 This product uses DOS/32 Advanced DOS Extender technology.
 """
         ),
@@ -226,6 +255,10 @@ def main() -> None:
         payload = make_package(programs, source, date)
         package = archive(payload, date)
         (dist / "BLOOD386.ZIP").write_bytes(package)
+        portable = compiler_files(payload["DEVEL/BLOOD386/BLOOD.EXE"])
+        for name in ("LICENSE.TXT", "DOS32A.TXT"):
+            portable[name] = payload["DOC/BLOOD386/" + name]
+        (dist / "BLOODDOS.ZIP").write_bytes(archive(portable, date))
         media = repository(payload, package, date)
         (dist / "B386REPO.ZIP").write_bytes(archive(media, date))
         if args.iso:

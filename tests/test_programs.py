@@ -229,6 +229,10 @@ def dos_batch(folder, finish, suite):
                 r"if not exist C:\DEVEL\BLOOD386\TESTS\NETTEST.EXE goto failed",
                 r"set PATH=C:\DEVEL\BLOOD386;C:\DEVEL\BLOOD386\TESTS;A:\.",
                 r"C:",
+                r"blood \DEVEL\BLOOD386\EXAMPLES\HELLO.BLD -o DEMO.EXE",
+                "if errorlevel 1 goto failed",
+                r"demo > A:\DEMO.OUT",
+                "if errorlevel 1 goto failed",
                 r"cd \DEVEL\BLOOD386\TESTS",
                 r"console rogue < ROGUE.IN > A:\ROGUE.OUT",
                 "if errorlevel 1 goto failed",
@@ -319,6 +323,7 @@ def test_freedos(application, tmp_path, suite, freedos):
         names = []  # Every Blood executable must come from FDINST.
         expected.update(
             {
+                "DEMO.OUT": b"Hello from Blood on a 386!\r\n",
                 "ROGUE.OUT": dos_text(ESCAPE),
                 "SOKO.OUT": dos_text(DELIVERY),
                 "SAVE.OUT": dos_text(SAVED),
